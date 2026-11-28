@@ -152,6 +152,16 @@
     renderStep();
   });
 
+  // Auto-avance al escribir (espera 1.1s tras la última tecla)
+  let autoNextTimer = null;
+  inputEl.addEventListener('input', () => {
+    clearTimeout(autoNextTimer);
+    const raw = inputEl.value.replace(/[^0-9.]/g, '');
+    if (raw.length > 0) {
+      autoNextTimer = setTimeout(() => avanzar(), 1100);
+    }
+  });
+
   // VOZ A TEXTO EN LA CALCULADORA
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   btnMic.addEventListener('click', () => {
