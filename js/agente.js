@@ -10,6 +10,9 @@
   const replayBar = document.getElementById('replay-bar');
   const replayTime = document.getElementById('replay-time');
   const stateEl = document.getElementById('agent-state');
+  const captionsBox = document.getElementById('live-captions');
+  const captionUser = document.getElementById('caption-user');
+  const captionAgent = document.getElementById('caption-agent');
   const quickEl = document.getElementById('quick-replies');
   const form = document.getElementById('agent-form');
   const input = document.getElementById('agent-input');
@@ -23,6 +26,7 @@
   let listenTimeout = null;
   let replayTimers = [];
   let consultaCount = 0;
+  let typeTimer = null;
 
   const calcData = JSON.parse(localStorage.getItem('sodie_calc_results') || 'null');
 
@@ -53,7 +57,23 @@
     }, 1200);
     replayTimers.push(tLoad);
   }
+  
+function escribirSubtitulo(pregunta, respuesta) {
+    if (!captionsBox || !captionAgent) return;
+    clearInterval(typeTimer);
+    captionsBox.classList.remove('hidden');
+    captionUser.textContent = `Tú: "${pregunta}"`;
+    captionAgent.textContent = '';
 
+    let i = 0;
+    typeTimer = setInterval(() => {
+      captionAgent.textContent += respuesta.charAt(i);
+      i++;
+      if (i >= respuesta.length) clearInterval(typeTimer);
+    }, 22); // Velocidad sincronizada con la voz
+  }
+  
+  
   function correrBucleReplay(data) {
     const rows = [
       { label: 'Inversión Anuncios', val: `$${data.adSpend.toLocaleString()}/mes`, alert: false },
@@ -259,7 +279,16 @@
     });
   }
 
-  function procesarConsulta(texto) {
+    function procesarConsulta(texto) {
+    // 1. SALTO DIRECTO A PASARELA SIN REPETIR NADA
+    if (/(activar.*licencia|licencia ahora|ir a pago|pasarela|pagar ahora)/i.test(texto)) {
+      detenerEscucha();
+      detenerReplay();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      window.location.href = '/flujo.html';
+      return;
+    }
+
     consultaCount++;
     const resp = buscarEnGuion(texto);
 
@@ -269,9 +298,12 @@
       detenerReplay();
     }
 
+    const fullText = `${resp.answer} ${resp.closing || ''}`.trim();
+    escribirSubtitulo(texto, fullText);
     renderQuickReplies(Boolean(resp.cta || consultaCount >= 2));
-    hablar(`${resp.answer} ${resp.closing || ''}`);
+    hablar(fullText);
   }
+  
 
   // 5. EVENTOS
   btnMic?.addEventListener('click', iniciarEscucha);
