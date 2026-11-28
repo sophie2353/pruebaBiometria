@@ -1,13 +1,15 @@
 /**
  * S#1 - Motor del Agente en Vivo (js/agente.js)
- * Fix anti-congelamiento Android, auto-escucha tipo videollamada, videos sincronizados y conexión con Calculadora.
+ * UI minimalista (solo Logo S o Replay Animado 0 KB) + Voz anti-freeze + Auto-escucha.
  */
 (() => {
   const orb = document.getElementById('agent-orb');
-  const videoEl = document.getElementById('agent-video');
+  const replayBox = document.getElementById('agent-replay');
+  const replayLoading = document.getElementById('replay-loading');
+  const replayStage = document.getElementById('replay-stage');
+  const replayBar = document.getElementById('replay-bar');
+  const replayTime = document.getElementById('replay-time');
   const stateEl = document.getElementById('agent-state');
-  const speechEl = document.getElementById('agent-speech');
-  const closingEl = document.getElementById('agent-closing');
   const quickEl = document.getElementById('quick-replies');
   const form = document.getElementById('agent-form');
   const input = document.getElementById('agent-input');
@@ -16,15 +18,84 @@
   const btnBack = document.getElementById('btn-back');
 
   let voiceEnabled = true;
-  let autoListenEnabled = false; // Se activa tras el primer toque del usuario
+  let autoListenEnabled = false;
   let isListening = false;
   let listenTimeout = null;
+  let replayTimers = [];
   let consultaCount = 0;
 
-  // 1. LEE DATOS DE LA CALCULADORA SI EXISTEN
   const calcData = JSON.parse(localStorage.getItem('sodie_calc_results') || 'null');
 
-  // 2. CONFIGURACIÓN DE VOZ (SPEECH RECOGNITION CON PROTECCIÓN ANTI-FREEZE)
+  // 1. REPLAY ANIMADO DE DATOS DE CALCULADORA (0 KB)
+  function detenerReplay() {
+    replayTimers.forEach(id => clearTimeout(id));
+    replayTimers = [];
+    if (replayBox) replayBox.classList.add('hidden');
+    if (orb) orb.classList.remove('hidden');
+  }
+
+  function iniciarReplay(data) {
+    if (!data || !replayBox) return;
+    detenerReplay();
+
+    orb.classList.add('hidden');
+    replayBox.classList.remove('hidden');
+    replayLoading.classList.remove('hidden');
+    replayStage.classList.add('hidden');
+    replayBar.style.width = '0%';
+    replayTime.textContent = '00:00';
+
+    // Simula 1.2s de carga de video
+    const tLoad = setTimeout(() => {
+      replayLoading.classList.add('hidden');
+      replayStage.classList.remove('hidden');
+      correrBucleReplay(data);
+    }, 1200);
+    replayTimers.push(tLoad);
+  }
+
+  function correrBucleReplay(data) {
+    const rows = [
+      { label: 'Inversión Anuncios', val: `$${data.adSpend.toLocaleString()}/mes`, alert: false },
+      { label: 'Gestión / Agencia', val: `$${data.agencySpend.toLocaleString()}/mes`, alert: false },
+      { label: 'Fuga Mensual', val: `-$${data.monthlyLoss.toLocaleString()}`, alert: true },
+      { label: 'Fuga Anual + Tiempo', val: `-$${data.annualLoss.toLocaleString()} • ${data.monthlyHoursLost}h`, alert: true }
+    ];
+
+    replayStage.innerHTML = rows.map(r => `
+      <div class="replay-row ${r.alert ? 'alert' : ''}">
+        <span>${r.label}</span>
+        <strong>${r.val}</strong>
+      </div>
+    `).join('');
+
+    const domRows = replayStage.querySelectorAll('.replay-row');
+    domRows.forEach((el, idx) => {
+      const t = setTimeout(() => el.classList.add('show'), (idx + 1) * 750);
+      replayTimers.push(t);
+    });
+
+    // Barra de progreso de 6 segundos en bucle
+    let elapsed = 0;
+    const totalMs = 6000;
+    const step = 100;
+
+    function tick() {
+      elapsed += step;
+      const pct = Math.min(100, (elapsed / totalMs) * 100);
+      replayBar.style.width = `${pct}%`;
+      replayTime.textContent = `00:0${Math.floor(elapsed / 1000)}`;
+
+      if (elapsed < totalMs) {
+        replayTimers.push(setTimeout(tick, step));
+      } else {
+        replayTimers.push(setTimeout(() => correrBucleReplay(data), 500));
+      }
+    }
+    tick();
+  }
+
+  // 2. VOZ (SPEECH RECOGNITION ANTI-FREEZE)
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
 
@@ -45,7 +116,7 @@
 
   function iniciarEscucha() {
     if (!SpeechRec) {
-      stateEl.textContent = 'Tu navegador no soporta voz. Usa el teclado.';
+      stateEl.textContent = 'Sin soporte de voz • Usa el teclado';
       return;
     }
     if (isListening) {
@@ -53,7 +124,6 @@
       return;
     }
 
-    // Cancela cualquier voz del agente antes de abrir el micrófono
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     orb.classList.remove('speaking');
 
@@ -69,12 +139,11 @@
         btnMic.classList.add('listening');
         stateEl.textContent = 'Escuchando... habla ahora';
 
-        // Timeout de seguridad (9s): evita que Android se quede congelado en "Escuchando"
         clearTimeout(listenTimeout);
         listenTimeout = setTimeout(() => {
           if (isListening) {
             try { recognition.abort(); } catch {}
-            resetMicUI('Sin audio detectado • Toca para hablar');
+            resetMicUI('Sin audio • Toca para hablar');
           }
         }, 9000);
       };
@@ -82,10 +151,8 @@
       recognition.onresult = (event) => {
         clearTimeout(listenTimeout);
         const transcript = event.results[0]?.[0]?.transcript || '';
-        resetMicUI('Procesando consulta...');
-        if (transcript.trim()) {
-          procesarConsulta(transcript.trim());
-        }
+        resetMicUI('Procesando...');
+        if (transcript.trim()) procesarConsulta(transcript.trim());
       };
 
       recognition.onerror = (e) => {
@@ -104,28 +171,14 @@
     }
   }
 
-  // 3. MANEJO DE VIDEO SINCRONIZADO VS ORBE S
-  function mostrarVisual(videoSrc) {
-    if (videoSrc && videoEl) {
-      orb.classList.add('hidden');
-      videoEl.src = videoSrc;
-      videoEl.classList.remove('hidden');
-      videoEl.play().catch(() => {});
-    } else if (videoEl) {
-      videoEl.pause();
-      videoEl.classList.add('hidden');
-      orb.classList.remove('hidden');
-    }
-  }
-
-  // 4. SÍNTESIS DE VOZ + AUTO-ESCUCHA AL TERMINAR
+  // 3. SÍNTESIS DE VOZ + AUTO-ESCUCHA
   function hablar(texto) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
 
     const utter = new SpeechSynthesisUtterance(texto);
     utter.lang = 'es-ES';
-    utter.rate = 1.03;
+    utter.rate = 1.04;
 
     utter.onstart = () => {
       orb.classList.add('speaking');
@@ -135,7 +188,6 @@
     utter.onend = () => {
       orb.classList.remove('speaking');
       stateEl.textContent = 'Conectado • Esperando respuesta';
-      // Modo videollamada: abre el micrófono automáticamente tras 350ms
       if (autoListenEnabled) {
         setTimeout(() => {
           if (!isListening) iniciarEscucha();
@@ -146,17 +198,15 @@
     window.speechSynthesis.speak(utter);
   }
 
-  // 5. MOTOR DE RESPUESTAS (CONECTADO A GUION + CALCULADORA)
+  // 4. MOTOR DE RESPUESTAS
   function buscarEnGuion(texto) {
     const q = texto.toLowerCase();
     const guion = window.GUION_AGENTE || {};
 
-    // Si pregunta por sus números, pérdidas o calculadora
-    if (calcData && /(calcul|perdid|ahorro|gasto|roas|tiempo|numero|dato)/i.test(q)) {
+    if (calcData && /(calcul|perdid|ahorro|gasto|roas|tiempo|numero|dato|video)/i.test(q)) {
       return {
-        video: '/videos/calculadora-demo.mp4',
-        answer: `Según tus datos, inviertes $${calcData.adSpend.toLocaleString()}/mes en anuncios y $${calcData.agencySpend.toLocaleString()}/mes en gestión. Estás perdiendo aprox. $${calcData.monthlyLoss.toLocaleString()} cada mes ($${calcData.annualLoss.toLocaleString()} al año) y ${calcData.monthlyHoursLost}h mensuales esperando métricas y soporte.`,
-        closing: 'Con S#1 cortas esa fuga desde la primera semana. ¿Activamos tu licencia ahora?',
+        showReplay: true,
+        answer: `Según tus datos, inviertes $${calcData.adSpend.toLocaleString()} al mes en anuncios y $${calcData.agencySpend.toLocaleString()} en gestión. Estás perdiendo aproximadamente $${calcData.monthlyLoss.toLocaleString()} cada mes, $${calcData.annualLoss.toLocaleString()} al año y ${calcData.monthlyHoursLost} horas mensuales. Con S#1 cortas esa fuga desde la primera semana. ¿Activamos tu licencia ahora?`,
         cta: true
       };
     }
@@ -168,20 +218,18 @@
       }
     }
 
-    // Fallback inteligente con cierre agresivo tras 2 consultas
     if (consultaCount >= 2) {
       return {
+        showReplay: Boolean(calcData),
         answer: calcData
-          ? `Ya validamos lo clave. Cada mes sin automatizar te cuesta $${calcData.monthlyLoss.toLocaleString()} en ineficiencia y gestión.`
-          : 'Ya validamos los puntos técnicos principales. Tu infraestructura queda lista en menos de 48 horas tras activar.',
-        closing: '¿Pasamos directo a la pasarela para asegurar tu cupo?',
+          ? `Ya validamos lo clave. Cada mes sin automatizar te cuesta $${calcData.monthlyLoss.toLocaleString()}. ¿Pasamos directo a la pasarela para asegurar tu cupo?`
+          : 'Ya validamos los puntos técnicos principales. Tu infraestructura queda lista en menos de 48 horas. ¿Pasamos directo a la pasarela?',
         cta: true
       };
     }
 
     return {
-      answer: 'En S#1 centralizas tus campañas, métricas en vivo y soporte técnico automatizado sin depender de agencias ni tiempos muertos.',
-      closing: '¿Quieres validar precio, seguridad o tiempos de activación?'
+      answer: 'En S#1 centralizas tus campañas, métricas en vivo y soporte técnico automatizado sin depender de agencias. ¿Quieres validar precio, seguridad o tiempos de activación?'
     };
   }
 
@@ -189,8 +237,8 @@
     if (isCta) {
       quickEl.innerHTML = `
         <button type="button" class="chip-btn cta" data-go="/flujo.html">Activar Licencia Ahora ($50,000) ➔</button>
+        <button type="button" class="chip-btn" data-q="Ver mis pérdidas">Ver Replay Datos</button>
         <button type="button" class="chip-btn" data-q="Seguridad de mi cuenta">Seguridad</button>
-        <button type="button" class="chip-btn" data-q="Respaldo y contrato">Ver Contrato</button>
       `;
     } else {
       const opciones = calcData
@@ -215,14 +263,17 @@
     consultaCount++;
     const resp = buscarEnGuion(texto);
 
-    speechEl.textContent = resp.answer;
-    closingEl.textContent = resp.closing || '¿Qué más necesitas validar para avanzar?';
-    mostrarVisual(resp.video || null);
+    if (resp.showReplay && calcData) {
+      iniciarReplay(calcData);
+    } else {
+      detenerReplay();
+    }
+
     renderQuickReplies(Boolean(resp.cta || consultaCount >= 2));
     hablar(`${resp.answer} ${resp.closing || ''}`);
   }
 
-  // 6. EVENTOS INICIALES
+  // 5. EVENTOS
   btnMic?.addEventListener('click', iniciarEscucha);
 
   form?.addEventListener('submit', (e) => {
@@ -242,6 +293,7 @@
 
   btnBack?.addEventListener('click', () => {
     detenerEscucha();
+    detenerReplay();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     const sesion = window.SodieBiometria?.obtenerSesion?.();
     if (sesion?.role === 'ADMIN') window.location.href = '/panel.html';
@@ -249,11 +301,11 @@
     else window.location.href = '/flujo.html';
   });
 
-  // 7. SALUDO INICIAL (PERSONALIZADO SI VIENE DE LA CALCULADORA)
+  // 6. ARRANQUE INICIAL: SI VIENE DE CALCULADORA, LANZA EL REPLAY DE UNA VEZ
   if (calcData) {
-    speechEl.textContent = `Detecté tu diagnóstico: pierdes aprox. $${calcData.monthlyLoss.toLocaleString()}/mes ($${calcData.annualLoss.toLocaleString()}/año) y ${calcData.monthlyHoursLost}h mensuales.`;
-    closingEl.textContent = '¿Quieres ver cómo S#1 elimina esa fuga o vamos directo a activar tu licencia?';
+    iniciarReplay(calcData);
     renderQuickReplies(true);
+    stateEl.textContent = 'Diagnóstico cargado • Toca el micrófono';
   } else {
     renderQuickReplies(false);
   }
