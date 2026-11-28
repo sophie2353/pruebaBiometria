@@ -183,13 +183,13 @@
       if (num) {
         inputEl.value = num;
         voiceHint.textContent = `Captado: ${num}`;
-      } else {
-        voiceHint.textContent = 'Di solo el número (ej. 15000)';
+        setTimeout(() => avanzar(), 450); // Salta solo a la siguiente pregunta
       }
-    };
+    
     rec.onend = () => btnMic.classList.remove('listening');
     rec.start();
   });
+
 
   // VOLVER AL PANEL CORRECTO SEGÚN ROL
   document.getElementById('btn-calc-back').addEventListener('click', () => {
