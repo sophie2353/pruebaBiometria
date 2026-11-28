@@ -20,10 +20,9 @@
       position: relative;
     }
 
-    /* BARRA SUPERIOR MINIMALISTA */
+    /* BARRA SUPERIOR */
     .top-nav {
-      display: flex; justify-content: space-between; align-items: center;
-      z-index: 2;
+      display: flex; justify-content: space-between; align-items: center; z-index: 2;
     }
     .brand-pill {
       display: inline-flex; align-items: center; gap: 8px;
@@ -33,78 +32,117 @@
     }
     .live-dot {
       width: 7px; height: 7px; border-radius: 50%; background: var(--accent, #fff);
-      box-shadow: 0 0 10px var(--accent, #fff);
-      animation: pulseDot 1.6s infinite;
+      box-shadow: 0 0 10px var(--accent, #fff); animation: pulseDot 1.6s infinite;
     }
     @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 
     .icon-pill-btn {
       padding: 8px 12px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
       background: rgba(255, 255, 255, 0.06); color: var(--text, #fff);
-      border: 1px solid var(--card-border, #262626); backdrop-filter: blur(12px);
-      cursor: pointer;
+      border: 1px solid var(--card-border, #262626); backdrop-filter: blur(12px); cursor: pointer;
     }
 
-    /* ZONA CENTRAL: ORBE S CON RESPLANDOR + VIDEO OPCIONAL + TEXTO GRANDE */
+    /* ZONA CENTRAL: SOLO LOGO S O REPLAY ANIMADO */
     .center-stage {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; gap: 18px; position: relative; padding: 10px 4px;
+      text-align: center; gap: 22px; position: relative; padding: 10px 4px;
     }
     .ambient-glow {
-      position: absolute; width: 220px; height: 220px; border-radius: 50%;
+      position: absolute; width: 240px; height: 240px; border-radius: 50%;
       background: radial-gradient(circle, var(--accent, rgba(192,132,252,0.45)) 0%, transparent 70%);
-      opacity: 0.28; filter: blur(36px); pointer-events: none; z-index: 0;
+      opacity: 0.28; filter: blur(40px); pointer-events: none; z-index: 0;
     }
 
     .visual-wrap {
-      position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
-    }
-    .agent-orb {
-      width: 104px; height: 104px; border-radius: 50%;
-      border: 2px solid var(--accent, #fff);
-      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.14), rgba(0,0,0,0.85));
+      width: 100%; position: relative; z-index: 1;
       display: flex; align-items: center; justify-content: center;
-      font-size: 2.4rem; font-weight: 800; letter-spacing: -1px;
-      box-shadow: 0 0 36px rgba(255,255,255,0.12), inset 0 1px 2px rgba(255,255,255,0.4);
+    }
+
+    /* LOGO S GRANDE Y LIMPIO */
+    .agent-orb {
+      width: 132px; height: 132px; border-radius: 50%;
+      border: 2px solid var(--accent, #fff);
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.14), rgba(0,0,0,0.88));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 3.1rem; font-weight: 800; letter-spacing: -1px;
+      box-shadow: 0 0 42px rgba(255,255,255,0.12), inset 0 1px 2px rgba(255,255,255,0.45);
       transition: transform 0.25s ease, box-shadow 0.25s ease;
     }
     .agent-orb.speaking {
       animation: voicePulse 0.95s ease-in-out infinite;
     }
     @keyframes voicePulse {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 24px var(--accent, #fff); }
-      50% { transform: scale(1.09); box-shadow: 0 0 48px var(--accent, #fff); }
+      0%, 100% { transform: scale(1); box-shadow: 0 0 26px var(--accent, #fff); }
+      50% { transform: scale(1.09); box-shadow: 0 0 56px var(--accent, #fff); }
     }
 
-    /* Video sincronizado (oculto hasta que un bloque tenga video) */
-    .agent-video {
-      width: 100%; max-width: 320px; max-height: 190px; border-radius: 18px;
-      border: 1px solid var(--card-border, #333); object-fit: cover;
-      box-shadow: 0 18px 40px rgba(0,0,0,0.8);
+    /* REPRODUCTOR DE REPLAY ANIMADO (0 KB) */
+    .replay-player {
+      width: 100%; max-width: 350px; border-radius: 20px; overflow: hidden;
+      background: rgba(10, 8, 16, 0.88); border: 1px solid var(--card-border, rgba(192,132,252,0.4));
+      box-shadow: 0 20px 45px rgba(0,0,0,0.85), inset 0 1px 1px rgba(255,255,255,0.22);
+      backdrop-filter: blur(18px); text-align: left; position: relative;
+    }
+    .replay-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; color: var(--sub, #c4b5fd);
+    }
+    .rec-badge {
+      display: inline-flex; align-items: center; gap: 6px; color: #ff3b5c;
+    }
+    .rec-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #ff3b5c;
+      box-shadow: 0 0 8px #ff3b5c; animation: pulseDot 1s infinite;
+    }
+
+    /* Pantalla de carga previa ("Cargando video...") */
+    .replay-loading {
+      padding: 44px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+      font-size: 0.8rem; color: var(--sub, #c4b5fd);
+    }
+    .mini-spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 2.5px solid rgba(255,255,255,0.15); border-top-color: var(--accent, #c084fc);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Escena de datos tipeándose */
+    .replay-stage {
+      padding: 14px; display: flex; flex-direction: column; gap: 8px; min-height: 170px;
+    }
+    .replay-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem;
+      opacity: 0; transform: translateY(6px); transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .replay-row.show { opacity: 1; transform: translateY(0); }
+    .replay-row span { color: var(--sub, #a1a1aa); }
+    .replay-row strong { font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+    .replay-row.alert {
+      background: rgba(255, 0, 60, 0.12); border-color: rgba(255, 59, 92, 0.45);
+    }
+    .replay-row.alert strong { color: #ff5c77; }
+
+    /* Barra de tiempo estilo video */
+    .replay-bar-bg {
+      width: 100%; height: 3px; background: rgba(255,255,255,0.1);
+    }
+    .replay-bar-fill {
+      height: 100%; width: 0%; background: var(--accent, #c084fc);
+      box-shadow: 0 0 10px var(--accent, #c084fc); transition: width 0.1s linear;
     }
 
     .agent-state {
-      z-index: 1; font-size: 0.72rem; color: var(--sub, #a1a1aa);
-      letter-spacing: 1.8px; text-transform: uppercase; font-weight: 600;
+      z-index: 1; font-size: 0.74rem; color: var(--sub, #a1a1aa);
+      letter-spacing: 1.8px; text-transform: uppercase; font-weight: 700;
     }
 
-    .speech-wrap {
-      z-index: 1; display: flex; flex-direction: column; gap: 10px; max-width: 360px;
-    }
-    .agent-speech {
-      font-size: 1.22rem; font-weight: 600; line-height: 1.38; color: var(--text, #fff);
-    }
-    .closing-prompt {
-      font-size: 0.88rem; color: var(--sub, #c4b5fd); line-height: 1.4; font-weight: 500;
-    }
-
-    /* TARJETAS GLASS INFERIORES (2 EN 2) */
-    .bottom-controls {
-      display: flex; flex-direction: column; gap: 14px; z-index: 2;
-    }
-    .quick-replies {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-    }
+    /* TARJETAS GLASS + DOCK */
+    .bottom-controls { display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+    .quick-replies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .chip-btn {
       padding: 14px 12px; border-radius: 16px;
       background: var(--card, rgba(255,255,255,0.06));
@@ -113,15 +151,10 @@
       box-shadow: inset 0 1px 1px rgba(255,255,255,0.22);
       color: var(--text, #fff); font-size: 0.8rem; font-weight: 600;
       text-align: left; line-height: 1.35; cursor: pointer;
-      transition: transform 0.15s ease;
     }
-    .chip-btn:active { transform: scale(0.97); }
     .chip-btn.cta { grid-column: 1 / -1; text-align: center; font-weight: 800; }
 
-    /* INPUT ESCRITO OPCIONAL (SE ABRE CON EL BOTÓN DE TECLADO) */
-    .input-bar {
-      display: flex; gap: 8px;
-    }
+    .input-bar { display: flex; gap: 8px; }
     .input-bar input {
       flex: 1; padding: 12px 14px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.65); border: 1px solid var(--card-border, #333);
@@ -133,18 +166,14 @@
       font-weight: 800; cursor: pointer;
     }
 
-    /* DOCK INFERIOR ESTILO VIDEOLLAMADA (VOLVER | MIC CENTRAL | TECLADO) */
     .bottom-dock {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 6px 18px 0;
+      display: flex; align-items: center; justify-content: space-between; padding: 6px 18px 0;
     }
     .dock-side-btn {
       width: 46px; height: 46px; border-radius: 50%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--card-border, rgba(255,255,255,0.16));
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--card-border, rgba(255,255,255,0.16));
       backdrop-filter: blur(14px); color: var(--text, #fff);
-      display: inline-flex; align-items: center; justify-content: center;
-      cursor: pointer; font-size: 1.05rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
       box-shadow: inset 0 1px 1px rgba(255,255,255,0.2);
     }
     .mic-circle-btn {
@@ -155,7 +184,6 @@
       box-shadow: 0 0 30px rgba(192, 132, 252, 0.55), inset 0 1px 3px rgba(255,255,255,0.75);
       cursor: pointer; transition: transform 0.15s ease, box-shadow 0.2s ease;
     }
-    .mic-circle-btn:active { transform: scale(0.93); }
     .mic-circle-btn.listening {
       background: linear-gradient(135deg, #00ffcc 0%, #00c49a 100%) !important;
       box-shadow: 0 0 0 10px rgba(0, 255, 204, 0.18), 0 0 32px rgba(0, 255, 204, 0.65);
@@ -165,34 +193,39 @@
 </head>
 <body>
   <main class="agent-screen">
-    <!-- BARRA SUPERIOR -->
     <header class="top-nav">
       <span class="brand-pill"><span class="live-dot"></span> S#1 LIVE</span>
       <button type="button" id="btn-toggle-voice" class="icon-pill-btn">🔊 Voz: ON</button>
     </header>
 
-    <!-- CENTRO: ORBE S / VIDEO + SUBTÍTULOS GRANDES -->
+    <!-- CENTRO: SOLO LOGO S O REPLAY DE MÉTRICAS -->
     <section class="center-stage">
       <div class="ambient-glow"></div>
 
       <div class="visual-wrap">
         <div id="agent-orb" class="agent-orb">S</div>
-        <video id="agent-video" class="agent-video hidden" autoplay muted loop playsinline></video>
+
+        <!-- REPLAY ANIMADO (0 KB) -->
+        <div id="agent-replay" class="replay-player hidden">
+          <div class="replay-header">
+            <span class="rec-badge"><span class="rec-dot"></span> REPLAY DIAGNÓSTICO</span>
+            <span id="replay-time">00:00</span>
+          </div>
+
+          <div id="replay-loading" class="replay-loading">
+            <div class="mini-spinner"></div>
+            <span>Cargando video de tus métricas...</span>
+          </div>
+
+          <div id="replay-stage" class="replay-stage hidden"></div>
+
+          <div class="replay-bar-bg"><div id="replay-bar" class="replay-bar-fill"></div></div>
+        </div>
       </div>
 
       <div id="agent-state" class="agent-state">Conectado • Toca el micrófono</div>
-
-      <div class="speech-wrap">
-        <div id="agent-speech" class="agent-speech">
-          Bienvenido a S#1. ¿Qué quieres validar primero hoy?
-        </div>
-        <div id="agent-closing" class="closing-prompt">
-          Resuelvo dudas de licencia, seguridad o tiempos en segundos.
-        </div>
-      </div>
     </section>
 
-    <!-- TARJETAS GLASS + INPUT OPCIONAL + DOCK -->
     <section class="bottom-controls">
       <div id="quick-replies" class="quick-replies"></div>
 
@@ -230,13 +263,10 @@
   <script src="/js/agente.js"></script>
   <script src="/js/moods.js"></script>
   <script>
-    // Abre o cierra el input escrito desde el ícono derecho del dock
     document.getElementById('btn-toggle-keyboard').addEventListener('click', () => {
       const form = document.getElementById('agent-form');
       form.classList.toggle('hidden');
-      if (!form.classList.contains('hidden')) {
-        document.getElementById('agent-input').focus();
-      }
+      if (!form.classList.contains('hidden')) document.getElementById('agent-input').focus();
     });
   </script>
 </body>
