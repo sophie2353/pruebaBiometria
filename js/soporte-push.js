@@ -1,9 +1,9 @@
 /**
  * S#1 - Agente de Soporte Técnico Push (js/soporte-push.js)
- * Conecta panel.html (ADMIN) y flujo.html (SUPERVISOR) con el backend de prueba.
+ * Conecta panel.html (ADMIN), flujo.html, supervisor.html y client.html con el backend de prueba.
  */
 (() => {
-  // 👇 PEGA AQUÍ LA URL DE TU BACKEND DE PRUEBA EN RENDER (sin barra al final)
+  // URL DE BACKEND DE PRUEBA EN RENDER (sin barra al final)
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
 
   function urlBase64ToUint8Array(base64String) {
@@ -38,6 +38,13 @@
       const reg = await navigator.serviceWorker.register('/sw.js');
       await navigator.serviceWorker.ready;
 
+      // Limpia suscripción anterior si Render reinició y regeneró las llaves VAPID
+      const existingSub = await reg.pushManager.getSubscription();
+      if (existingSub) {
+        await existingSub.unsubscribe();
+      }
+
+      setStatus(statusElId, '⏳ Conectando con servidor de notificaciones...');
       const keyRes = await fetch(`${API_URL}/api/push/public-key`);
       const { publicKey } = await keyRes.json();
 
@@ -74,7 +81,10 @@
     setStatus(statusId, '⚠️ Fallo detectado. Enviando alerta Push al Administrador...');
 
     try {
-      const clientId = document.getElementById('dash-id-pill')?.textContent || 'SUP-#01';
+      const clientId = document.getElementById('dash-id-pill')?.textContent
+        || document.getElementById('client-role-badge')?.textContent
+        || 'SUP-#01';
+
       const res = await fetch(`${API_URL}/api/support/incident`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -157,7 +167,7 @@
     });
     document.getElementById('btn-adm-resolve-error')?.addEventListener('click', resolverErrorAdmin);
 
-    // Botones de SUPERVISOR (flujo.html)
+    // Botones de SUPERVISOR / CLIENTE (flujo.html, supervisor.html, client.html)
     document.getElementById('btn-sup-enable-push')?.addEventListener('click', () => {
       activarPush('SUPERVISOR', 'sup-support-status');
     });
