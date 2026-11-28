@@ -61,40 +61,40 @@
 
 /* ---------- 2. SOLO VISTA SUPERVISOR (B&N -> ROJO/NEGRO -> ROJO/BLANCO) ---------- */
 
-/* Clic 1 en Supervisor: Rojo y Negro Neón (Carbón + Cristal Carmesí) */
+/* Clic 1 en Supervisor: Negro Carbón Puro + Rojo Láser Neón */
 [data-theme="purple-dark"] body[data-role="supervisor"] {
-  --bg: radial-gradient(circle at 75% 12%, #2a0408 0%, #090304 45%, #020203 100%);
-  --card: linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(14, 5, 7, 0.92));
-  --card-border: rgba(239, 68, 68, 0.42);
-  --card-shadow: 0 22px 48px rgba(0, 0, 0, 0.9), 0 0 26px rgba(220, 38, 38, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.22);
+  --bg: radial-gradient(circle at 85% 10%, rgba(255, 0, 43, 0.22) 0%, #070709 42%, #000000 100%);
+  --card: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(8, 8, 11, 0.94));
+  --card-border: rgba(255, 0, 43, 0.48);
+  --card-shadow: 0 22px 48px rgba(0, 0, 0, 0.95), 0 0 28px rgba(255, 0, 43, 0.24), inset 0 1px 1px rgba(255, 255, 255, 0.18);
   --card-blur: blur(20px);
-  --inner-box: rgba(220, 38, 38, 0.07);
+  --inner-box: rgba(12, 12, 16, 0.85);
   --text: #ffffff;
-  --sub: #f8b4b4;
-  --btn-bg: linear-gradient(135deg, rgba(239, 68, 68, 0.46) 0%, rgba(153, 27, 27, 0.28) 100%);
+  --sub: #a1a1aa;
+  --btn-bg: linear-gradient(135deg, rgba(255, 0, 43, 0.55) 0%, rgba(180, 0, 25, 0.35) 100%);
   --btn-text: #ffffff;
-  --btn-border: rgba(252, 165, 165, 0.65);
-  --btn-glow: 0 0 28px rgba(239, 68, 68, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.6), inset 0 0 14px rgba(239, 68, 68, 0.45);
-  --accent: #ef4444;
-  --thumb-color: #ef4444;
+  --btn-border: rgba(255, 60, 90, 0.85);
+  --btn-glow: 0 0 30px rgba(255, 0, 43, 0.72), inset 0 1px 2px rgba(255, 255, 255, 0.65), inset 0 0 14px rgba(255, 0, 43, 0.55);
+  --accent: #ff002b;
+  --thumb-color: #ff002b;
 }
 
-/* Clic 2 en Supervisor: Rojo y Blanco (Fondo Blanco Plata + Paneles Carmesí Brillante) */
+/* Clic 2 en Supervisor: Blanco Plata + Rojo Carmesí Intenso (Sin tonos marrones) */
 [data-theme="glass-mint"] body[data-role="supervisor"] {
-  --bg: linear-gradient(160deg, #f8f9fb 0%, #e5e7eb 100%);
-  --card: linear-gradient(145deg, #b91c1c 0%, #7f1d1d 55%, #450a0a 100%);
-  --card-border: rgba(255, 255, 255, 0.35);
-  --card-shadow: 0 20px 42px rgba(127, 29, 29, 0.28), inset 0 1px 2px rgba(255, 255, 255, 0.45);
+  --bg: linear-gradient(160deg, #ffffff 0%, #e5e7eb 100%);
+  --card: linear-gradient(145deg, #ff002b 0%, #c8001e 55%, #6b0010 100%);
+  --card-border: rgba(255, 255, 255, 0.42);
+  --card-shadow: 0 20px 44px rgba(200, 0, 30, 0.34), inset 0 1px 2px rgba(255, 255, 255, 0.55);
   --card-blur: blur(18px);
-  --inner-box: rgba(0, 0, 0, 0.22);
+  --inner-box: rgba(0, 0, 0, 0.28);
   --text: #ffffff;
-  --sub: #fecaca;
-  --btn-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%);
+  --sub: #ffe4e6;
+  --btn-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.14) 100%);
   --btn-text: #ffffff;
-  --btn-border: rgba(255, 255, 255, 0.6);
-  --btn-glow: 0 8px 22px rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(255, 255, 255, 0.75);
+  --btn-border: rgba(255, 255, 255, 0.75);
+  --btn-glow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 2px rgba(255, 255, 255, 0.85);
   --accent: #ffffff;
-  --thumb-color: #dc2626;
+  --thumb-color: #ff002b;
 }
 
 /* ---------- APLICACIÓN GLOBAL CRISTAL 3D ---------- */
