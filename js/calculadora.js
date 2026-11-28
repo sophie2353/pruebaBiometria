@@ -138,6 +138,7 @@
 
   btnNext.addEventListener('click', avanzar);
   btnPrev.addEventListener('click', () => {
+  clearTimeout(autoNextTimer); 
     if (currentStep > 0) {
       currentStep--;
       renderStep();
