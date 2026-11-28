@@ -178,19 +178,21 @@
       btnMic.classList.add('listening');
       voiceHint.textContent = 'Escuchando número...';
     };
-    rec.onresult = (e) => {
+      rec.onresult = (e) => {
       const spoken = e.results[0]?.[0]?.transcript || '';
       const num = spoken.replace(/[^0-9.,]/g, '').replace(',', '.');
       if (num) {
         inputEl.value = num;
         voiceHint.textContent = `Captado: ${num}`;
         setTimeout(() => avanzar(), 450); // Salta solo a la siguiente pregunta
+      } else {
+        voiceHint.textContent = 'Di solo el número (ej. 15000)';
       }
-    
+    };
+
     rec.onend = () => btnMic.classList.remove('listening');
     rec.start();
   });
-
 
   // VOLVER AL PANEL CORRECTO SEGÚN ROL
   document.getElementById('btn-calc-back').addEventListener('click', () => {
