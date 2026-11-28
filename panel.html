@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>S#1 • Panel Admin</title>
-  <link rel="stylesheet" href="/css/moods.css">
   <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="/css/moods.css">
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0; min-height: 100vh; background: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 20px 16px 48px; display: flex; flex-direction: column; align-items: center;
+      padding: 20px 44px 48px 16px; display: flex; flex-direction: column; align-items: center;
     }
     .shell { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
@@ -33,26 +33,26 @@
       display: flex; flex-direction: column; gap: 14px;
     }
     h2 { margin: 0; font-size: 1.05rem; letter-spacing: 0.3px; }
-    p { margin: 0; font-size: 0.84rem; color: #a1a1aa; line-height: 1.45; }
+    p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
 
-    .feed-list { display: flex; flex-direction: column; gap: 10px; max-height: 240px; overflow-y: auto; }
+    .feed-list { display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; }
     .feed-item {
       padding: 12px 14px; border-radius: 12px; background: #000;
-      border: 1px solid #333; border-left: 3px solid #fff;
+      border: 1px solid #333; border-left: 3px solid var(--accent, #fff);
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
     .feed-item strong { display: block; font-size: 0.9rem; }
-    .feed-item small { color: #8e8e93; font-size: 0.75rem; }
+    .feed-item small { color: var(--sub, #8e8e93); font-size: 0.75rem; }
     .empty-box {
-      padding: 16px; border-radius: 12px; background: #000; border: 1px dashed #333;
-      text-align: center; font-size: 0.8rem; color: #71717a;
+      padding: 16px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px dashed #333;
+      text-align: center; font-size: 0.8rem; color: var(--sub, #71717a);
     }
 
     .meta-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      padding: 12px; border-radius: 12px; background: #000; border: 1px solid #262626; font-size: 0.78rem;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      padding: 14px; border-radius: 14px; background: #000; border: 1px solid #262626; font-size: 0.78rem;
     }
-    .meta-grid span { color: #71717a; display: block; margin-bottom: 2px; }
+    .meta-grid span { color: var(--sub, #71717a); display: block; margin-bottom: 2px; }
     .meta-grid strong { color: #fff; font-size: 0.95rem; }
 
     button {
@@ -65,8 +65,8 @@
     .toast {
       position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
       width: 90%; max-width: 380px; padding: 14px 16px; border-radius: 14px;
-      background: #fff; color: #000; font-size: 0.85rem; font-weight: 700;
-      box-shadow: 0 10px 30px rgba(255,255,255,0.2); z-index: 9999; text-align: center;
+      background: var(--btn-bg, #fff); color: var(--btn-text, #000); font-size: 0.85rem; font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 9999; text-align: center;
     }
     .hidden { display: none !important; }
   </style>
@@ -98,41 +98,49 @@
       </div>
     </section>
 
-    <!-- 2. AGENTE DE SOPORTE PUSH (ADMIN) -->
+    <!-- 2. AGENTE DE SOPORTE PUSH (ADMIN) + PRUEBA DE BANNER 5s -->
     <section class="card">
       <h2>Agente de Soporte (Push)</h2>
-      <p>Activa tus notificaciones para recibir alertas de fallo y liberar botones del Supervisor en vivo.</p>
+      <p>Activa tus notificaciones, prueba el banner real con pantalla bloqueada o libera botones del Supervisor.</p>
 
       <button type="button" id="btn-adm-enable-push" class="btn-outline">
-        1. Activar Push
+        1. Activar Push en este Teléfono
+      </button>
+      <button type="button" id="btn-adm-test-push" class="btn-outline">
+        2. Probar Push Real (llega en 5s)
       </button>
       <button type="button" id="btn-adm-resolve-error" class="btn-white">
-        2. Resolver Error y Activar Botón
+        3. Resolver Error y Activar Botón
       </button>
       <p id="adm-support-status" style="font-size:0.78rem; color:#d4d4d8; min-height:18px;"></p>
     </section>
 
-    <!-- 3. INSPECCIÓN DE VISTA SUPERVISOR -->
+    <!-- 3. RESUMEN COMPACTO: SUPERVISOR + CLIENTES -->
     <section class="card">
-      <h2>Estado del Supervisor</h2>
-      <p id="sup-summary">Aún no ha completado su flujo en este dispositivo.</p>
+      <h2>Resumen Supervisor y Clientes</h2>
+      <p id="sup-summary">Sincronizando actividad de Supervisor y 4 clientes activos...</p>
 
       <div class="meta-grid">
-        <div><span>ID Activo</span><strong id="adm-sup-id">-</strong></div>
-        <div><span>Audiencia</span><strong id="adm-sup-aud">Pendiente</strong></div>
-        <div><span>Inversión</span><strong id="adm-sup-spend">$0</strong></div>
-        <div><span>Alcance</span><strong id="adm-sup-reach">0</strong></div>
+        <div><span>Pago Supervisor</span><strong id="adm-sup-pay">Pendiente</strong></div>
+        <div><span>Clientes Activos</span><strong id="adm-clients-total">4 ($200,000)</strong></div>
+        <div><span>Inversión Total</span><strong id="adm-sup-spend">$17,660</strong></div>
+        <div><span>Alcance Global</span><strong id="adm-sup-reach">293,400</strong></div>
       </div>
 
       <button type="button" id="btn-enter-supervisor" class="btn-white">
-        Entrar a Vista Supervisor
+        Entrar a Vista Supervisor ➔
       </button>
       <button type="button" onclick="window.location.href='/client.html?admin=true'" class="btn-outline">
-        Entrar a Vista Cliente
+        Entrar a Vista Cliente ➔
       </button>
-      <button type="button" onclick="window.location.href='/agente.html'" class="btn-white">
-        Probar Agente en Vivo
-      </button>
+      <div class="btn-row">
+        <button type="button" onclick="window.location.href='/agente.html'" class="btn-white" style="font-size:0.8rem;">
+          Agente en Vivo
+        </button>
+        <button type="button" onclick="window.location.href='/calculadora.html'" class="btn-outline" style="font-size:0.8rem;">
+          Calculadora ➔
+        </button>
+      </div>
       <button type="button" id="btn-logout" class="btn-outline">Cerrar Sesión</button>
     </section>
   </div>
@@ -141,7 +149,7 @@
   <script src="/js/soporte-push.js"></script>
   <script src="/js/moods.js"></script>
   <script>
-    // 👇 PEGA AQUÍ LA URL DE TU BACKEND DE PRUEBA EN RENDER (sin barra al final)
+    // 👇 PEGA AQUÍ TU URL REAL DE RENDER (sin barra al final)
     const PAY_API_URL = 'https://apisimulacion-3re4.onrender.com';
 
     const sesion = SodieBiometria.obtenerSesion();
@@ -164,17 +172,13 @@
         const res = await fetch(`${PAY_API_URL}/api/pay/admin-data`);
         const data = await res.json();
         if (data.ok) {
-          if (Array.isArray(data.payments) && data.payments.length > 0) {
-            payments = data.payments;
-          }
+          if (Array.isArray(data.payments) && data.payments.length > 0) payments = data.payments;
           if (data.supervisorState) {
             supState = data.supervisorState;
             localStorage.setItem('sodie_sim_supervisor_state', JSON.stringify(supState));
           }
         }
-      } catch {
-        // Si el backend está dormido o sin conexión, mantiene lo local
-      }
+      } catch {}
 
       const feedEl = document.getElementById('payments-feed');
       document.getElementById('pay-count').textContent = payments.length;
@@ -193,23 +197,27 @@
         `).join('');
       }
 
+      // Actualiza tarjeta compacta de Supervisor + Clientes
+      const hasSupPay = payments.length > 0;
+      document.getElementById('adm-sup-pay').textContent = hasSupPay ? '$50,000 OK ✓' : 'Pendiente';
       if (supState) {
         document.getElementById('sup-summary').textContent = `Última actividad: ${supState.name || 'Supervisor'} (${supState.updatedAt || ''})`;
-        document.getElementById('adm-sup-id').textContent = supState.clientId || '-';
-        document.getElementById('adm-sup-aud').textContent = supState.audience ? 'Inyectada ✓' : 'Pendiente';
-        document.getElementById('adm-sup-spend').textContent = supState.metrics?.spend || '$0';
-        document.getElementById('adm-sup-reach').textContent = supState.metrics?.reach || '0';
       }
     }
 
     cargarDatosAdmin();
-    setInterval(cargarDatosAdmin, 6000); // Refresca cada 6s en vivo
+    setInterval(cargarDatosAdmin, 6000);
 
-    // Escucha en tiempo real si se paga en otra pestaña del mismo dispositivo
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'sodie_sim_payments' || e.key === 'sodie_sim_supervisor_state') {
-        cargarDatosAdmin();
-        mostrarToast('Nuevo pago o actualización recibida');
+    // BOTÓN DE PRUEBA PUSH REAL (5 SEGUNDOS PARA BLOQUEAR PANTALLA)
+    document.getElementById('btn-adm-test-push').addEventListener('click', async () => {
+      const status = document.getElementById('adm-support-status');
+      status.textContent = '⏳ Bloquea el teléfono o minimiza la app: el Push llega en 5 segundos...';
+      try {
+        const res = await fetch(`${PAY_API_URL}/api/push/test-admin`, { method: 'POST' });
+        const data = await res.json();
+        if (!data.ok) status.textContent = '❌ Primero toca "1. Activar Push" en este teléfono.';
+      } catch {
+        status.textContent = '❌ No se pudo conectar con el backend en Render.';
       }
     });
 
@@ -217,7 +225,6 @@
       window.location.href = '/supervisor.html?admin=true';
     });
 
-    // Botón de prueba local
     document.getElementById('btn-sim-incoming').addEventListener('click', () => {
       const mock = {
         clientId: 'SUP-#4092',
