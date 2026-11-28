@@ -75,6 +75,20 @@
       0%, 100% { transform: scale(1); box-shadow: 0 0 26px var(--accent, #fff); }
       50% { transform: scale(1.09); box-shadow: 0 0 56px var(--accent, #fff); }
     }
+    
+    /* SUBTÍTULOS EN VIVO (PREGUNTA DEL CLIENTE + RESPUESTA ESCRITA) */
+    .live-captions {
+      width: 100%; max-width: 350px; padding: 12px 14px; border-radius: 14px;
+      background: rgba(10, 8, 16, 0.72); border: 1px solid var(--card-border, rgba(192,132,252,0.28));
+      backdrop-filter: blur(14px); text-align: left;
+      display: flex; flex-direction: column; gap: 6px; z-index: 1;
+    }
+    .caption-user {
+      font-size: 0.74rem; color: var(--sub, #c4b5fd); font-weight: 600;
+    }
+    .caption-agent {
+      font-size: 0.86rem; color: var(--text, #fff); line-height: 1.42; min-height: 20px;
+    }
 
     /* REPRODUCTOR DE REPLAY ANIMADO (0 KB) */
     .replay-player {
