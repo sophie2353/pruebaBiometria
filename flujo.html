@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>S#1 • Terminal</title>
+  <title>SERYX • Demo y Activación</title>
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/css/moods.css">
   <style>
@@ -14,150 +14,106 @@
       padding: 20px 16px 48px; display: flex; flex-direction: column; align-items: center;
     }
 
-    /* INTRO FUTURISTA: LOGO RESPIRANDO A VELOCIDAD HUMANA (4.2s) + CARGA 0-100 */
     #intro-loader {
       position: fixed; inset: 0; z-index: 99999; background: #000;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-      transition: opacity 0.6s ease, visibility 0.6s ease;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
     }
     #intro-loader.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
-
     .emblem-breath {
-      width: 82px; height: 82px; border-radius: 50%;
-      border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
-      font-size: 2rem; font-weight: 800; letter-spacing: -1px;
+      width: 78px; height: 78px; border-radius: 50%; border: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 1.9rem; font-weight: 800;
       animation: humanBreath 4.2s ease-in-out infinite;
     }
     @keyframes humanBreath {
-      0%, 100% {
-        transform: scale(0.94);
-        opacity: 0.72;
-        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.08), 0 0 18px rgba(255, 255, 255, 0.08);
-      }
-      50% {
-        transform: scale(1.07);
-        opacity: 1;
-        box-shadow: 0 0 0 14px rgba(255, 255, 255, 0.04), 0 0 38px rgba(255, 255, 255, 0.28);
-      }
+      0%, 100% { transform: scale(0.94); opacity: 0.72; }
+      50% { transform: scale(1.07); opacity: 1; box-shadow: 0 0 32px rgba(255,255,255,0.25); }
     }
-    .loader-percent {
-      font-size: 1.05rem; font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums;
-    }
-    .loader-bar-wrap {
-      width: 180px; height: 2px; background: #1f1f1f; border-radius: 99px; overflow: hidden;
-    }
-    .loader-bar-fill {
-      height: 100%; width: 0%; background: #fff; transition: width 0.08s linear;
-    }
-    .loader-sub { font-size: 0.72rem; color: #71717a; letter-spacing: 2px; text-transform: uppercase; }
+    .loader-percent { font-size: 1rem; font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
+    .loader-bar-wrap { width: 170px; height: 2px; background: #1f1f1f; border-radius: 99px; overflow: hidden; }
+    .loader-bar-fill { height: 100%; width: 0%; background: #fff; transition: width 0.08s linear; }
 
-    /* ESTRUCTURA PRINCIPAL */
-    .shell { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+    .shell { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px 16px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 1.5px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1.5px; }
     .emblem-sm {
       width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #fff;
-      display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem;
     }
     .badge {
-      font-size: 0.72rem; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid #fff; color: #fff; font-weight: 600;
+      font-size: 0.7rem; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #fff; color: #fff; font-weight: 700;
     }
+
     .card {
-      padding: 22px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
+      padding: 20px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
       display: flex; flex-direction: column; gap: 14px;
     }
-    .hidden { display: none !important; }
-    h2 { margin: 0; font-size: 1.12rem; }
-    p { margin: 0; font-size: 0.85rem; color: #a1a1aa; line-height: 1.5; }
+    h2 { margin: 0; font-size: 1.08rem; }
+    p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
 
-    .amount-box {
-      padding: 16px; border-radius: 12px; background: #000; border: 1px solid #333; text-align: center;
+    .video-wrap {
+      width: 100%; border-radius: 14px; overflow: hidden;
+      background: #000; border: 1px solid #262626;
     }
-    .amount-box span { font-size: 0.72rem; color: #71717a; letter-spacing: 1px; display: block; }
-    .amount-box strong { font-size: 1.8rem; letter-spacing: 1px; display: block; margin-top: 4px; }
+    .video-wrap video { width: 100%; display: block; max-height: 420px; object-fit: cover; }
 
-    .wallet-list { display: flex; flex-direction: column; gap: 8px; }
-    .wallet-opt {
+    .plan-grid { display: flex; flex-direction: column; gap: 8px; }
+    .plan-opt {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px 14px; border-radius: 12px; background: #000; border: 1px solid #262626;
-      color: #e4e4e7; cursor: pointer; text-align: left; font-weight: 600; font-size: 0.88rem;
+      color: #e4e4e7; cursor: pointer; text-align: left;
     }
-    .wallet-opt small { color: #71717a; font-weight: 400; font-size: 0.74rem; }
-    .wallet-opt.selected { background: #fff; color: #000; border-color: #fff; }
-    .wallet-opt.selected small { color: #3f3f46; }
+    .plan-opt strong { font-size: 0.88rem; display: block; }
+    .plan-opt small { font-size: 0.74rem; color: #8e8e93; }
+    .plan-opt .price { font-weight: 800; font-size: 0.95rem; }
+    .plan-opt.active { background: #fff; color: #000; border-color: #fff; }
+    .plan-opt.active small { color: #3f3f46; }
 
-    .scroll-box {
-      max-height: 140px; overflow-y: auto; padding: 12px; border-radius: 10px;
-      background: #000; border: 1px solid #262626; font-size: 0.8rem; color: #d4d4d8; line-height: 1.5;
-    }
-    .check-row { display: flex; align-items: flex-start; gap: 10px; font-size: 0.84rem; color: #e4e4e7; }
-
-    input[type="text"], textarea {
-      width: 100%; padding: 12px; border-radius: 10px; background: #000;
-      border: 1px solid #333; color: #fff; font-size: 0.88rem; font-family: inherit;
-    }
-    textarea { resize: vertical; min-height: 82px; }
-    .field-wrap { display: flex; flex-direction: column; gap: 6px; }
-    .field-label { font-size: 0.72rem; color: #a1a1aa; letter-spacing: 0.8px; text-transform: uppercase; font-weight: 600; }
-
-    .meta-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-      padding: 12px; border-radius: 10px; background: #000; border: 1px solid #262626; font-size: 0.78rem;
-    }
-    .meta-grid span { color: #71717a; display: block; margin-bottom: 2px; }
-    .meta-grid strong { color: #fff; font-size: 0.95rem; }
-
-    /* Panel cargando audiencia */
-    .processing-box {
-      padding: 26px 16px; border-radius: 14px; background: #000; border: 1px solid #333;
-      display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
-    }
-    .mini-breath {
-      width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid #fff;
-      display: flex; align-items: center; justify-content: center; font-weight: 800;
-      animation: humanBreath 4.2s ease-in-out infinite;
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.72rem; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 700; }
+    .field-group input, .field-group select {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      background: #000; border: 1px solid #333; color: #fff; font-size: 0.85rem;
     }
 
-    /* Subida de imagen */
-    .upload-box {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-      padding: 18px; border-radius: 14px; background: #000; border: 1px dashed #52525b;
-      cursor: pointer; text-align: center;
+    .legal-box {
+      display: flex; flex-direction: column; gap: 8px; padding: 12px;
+      border-radius: 12px; background: #000; border: 1px solid #262626; font-size: 0.78rem; color: #d4d4d8;
     }
-    .upload-preview {
-      width: 100%; max-height: 150px; object-fit: cover; border-radius: 10px; border: 1px solid #333;
-    }
-    .status-ok {
-      padding: 10px 12px; border-radius: 10px; background: #fff; color: #000;
-      font-weight: 700; font-size: 0.84rem; text-align: center;
+    .legal-row { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; line-height: 1.35; }
+    .legal-row input { margin-top: 2px; accent-color: #fff; cursor: pointer; }
+    .legal-row a { color: #fff; text-decoration: underline; }
+
+    .pay-methods-note {
+      font-size: 0.74rem; color: #a1a1aa; text-align: center;
+      padding: 8px 10px; border-radius: 10px; background: #000; border: 1px dashed #333;
     }
 
     button.action {
-      width: 100%; padding: 13px; border-radius: 12px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      width: 100%; padding: 13px; border-radius: 12px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
     }
     .btn-white { background: #fff; color: #000; border: none; }
-    .btn-outline { background: transparent; color: #fff; border: 1px solid #404040; }
+    .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .toast {
       position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      width: 90%; max-width: 380px; padding: 14px 16px; border-radius: 14px;
-      background: #fff; color: #000; font-size: 0.85rem; font-weight: 700;
-      box-shadow: 0 10px 30px rgba(255,255,255,0.2); z-index: 9999; text-align: center;
+      width: 90%; max-width: 380px; padding: 12px 16px; border-radius: 12px;
+      background: #fff; color: #000; font-size: 0.84rem; font-weight: 700;
+      text-align: center; z-index: 9999;
     }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-
-  <!-- INTRO FUTURISTA 0% -> 100% -->
   <div id="intro-loader">
     <div class="emblem-breath">S</div>
     <div class="loader-percent" id="intro-percent">0%</div>
     <div class="loader-bar-wrap"><div class="loader-bar-fill" id="intro-bar"></div></div>
-    <div class="loader-sub">Inicializando Terminal S#1</div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
@@ -166,391 +122,205 @@
     <header class="topbar">
       <div class="brand">
         <span class="emblem-sm">S</span>
-        <span>S#1</span>
+        <span>SERYX</span>
       </div>
-      <span id="role-badge" class="badge">VERIFICANDO...</span>
+      <span id="lead-badge" class="badge">DEMO EN VIVO</span>
     </header>
 
-    <!-- BANNER SOLO SI ADMIN ENTRA A INSPECCIONAR -->
-    <button type="button" id="btn-back-admin" class="action btn-outline hidden" style="padding:10px; font-size:0.8rem;">
-      ← Volver a Panel Admin
-    </button>
-
-    <!-- PASO 1: PAGO + WALLETS -->
-    <section id="step-payment" class="card">
-      <h2>1. Activación de Licencia</h2>
-      <p>Simulación de pasarela cripto corporativa.</p>
-
-      <div class="amount-box">
-        <span>MONTO TOTAL A PROCESAR</span>
-        <strong>$50,000 USDC</strong>
-      </div>
-
-      <button type="button" id="btn-open-wallets" class="action btn-white">Pagar ahora ➔</button>
-
-      <div id="wallets-container" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
-        <p style="color:#fff; font-weight:600;">Selecciona tu Wallet:</p>
-        <div class="wallet-list">
-          <button type="button" class="wallet-opt" data-wallet="VaultX Corporate">
-            <span>VaultX Corporate</span><small>Red Polygon</small>
-          </button>
-          <button type="button" class="wallet-opt" data-wallet="Aegis Pay">
-            <span>Aegis Pay</span><small>USDC Directo</small>
-          </button>
-          <button type="button" class="wallet-opt" data-wallet="Nexus Custody">
-            <span>Nexus Custody</span><small>Multisig B2B</small>
-          </button>
-          <button type="button" class="wallet-opt" data-wallet="Obsidian Wallet">
-            <span>Obsidian Wallet</span><small>Transferencia 0% Fee</small>
-          </button>
-        </div>
-
-        <button type="button" id="btn-validate-payment" class="action btn-white">Siguiente (Validar Pago) ➔</button>
-      </div>
-    </section>
-
-    <!-- PASO 2: TÉRMINOS -->
-    <section id="step-terms" class="card hidden">
-      <h2>2. Términos y Privacidad</h2>
-      <div class="status-ok" id="generated-id-banner">Pago Validado • ID Generado: -</div>
-      <div class="scroll-box">
-        Este entorno simula el flujo de incorporación de un cliente corporativo en S#1.
-        Al aceptar, confirmas que el pago simulado ha generado tu credencial única de acceso y que la biometría opera de forma local en tu dispositivo (Android / iOS).
-      </div>
-      <label class="check-row">
-        <input type="checkbox" id="chk-terms" style="margin-top:3px; accent-color:#fff;">
-        <span>Acepto los términos y condiciones de esta simulación.</span>
-      </label>
-      <button type="button" id="btn-next-contract" class="action btn-white">Continuar al Contrato ➔</button>
-    </section>
-
-    <!-- PASO 3: CONTRATO -->
-    <section id="step-contract" class="card hidden">
-      <h2>3. Contrato Digital</h2>
-      <p>Registro automático de identificador, wallet, IP y hora.</p>
-
-      <div class="meta-grid">
-        <div><span>ID Generado</span><strong id="c-client-id">-</strong></div>
-        <div><span>Wallet Usada</span><strong id="c-wallet">-</strong></div>
-        <div><span>IP Detectada</span><strong id="c-ip">Detectando...</strong></div>
-        <div><span>Fecha/Hora</span><strong id="c-time">-</strong></div>
-      </div>
-
-      <div class="field-wrap">
-        <label for="c-fullname" class="field-label">Nombre Completo (Firma Digital)</label>
-        <input type="text" id="c-fullname" placeholder="Ej. Sofía Martínez" />
-      </div>
-      <button type="button" id="btn-sign-contract" class="action btn-white">Firmar y Entrar al Panel ➔</button>
-    </section>
-
-    <!-- PASO 4: DASHBOARD PRINCIPAL (AUDIENCIA -> CARGANDO -> IMAGEN -> MÉTRICAS) -->
-    <section id="step-dashboard" class="card hidden">
+    <!-- 1. VIDEO DINÁMICO -->
+    <section class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>Panel de Control</h2>
-        <span id="dash-id-pill" class="badge">ID: -</span>
+        <h2 id="video-title">Demostración en Vivo</h2>
+        <span id="video-type-pill" class="badge">CONSULTORÍA</span>
       </div>
-      <p id="dash-welcome">Sesión validada correctamente.</p>
+      <p id="video-desc">Mira cómo detectamos fugas por botones rotos, formularios extensos y fricción en 24 horas.</p>
+      <div class="video-wrap">
+        <video id="main-demo-video" controls playsinline preload="metadata">
+          <source id="main-video-src" src="/video/consultoria.mp4" type="video/mp4">
+        </video>
+      </div>
+    </section>
 
-      <!-- Métricas en vivo -->
-      <div class="meta-grid">
-        <div><span>Inversión Activa</span><strong id="m-spend">$0</strong></div>
-        <div><span>Alcance Total</span><strong id="m-reach">0</strong></div>
-        <div><span>Visitas Web</span><strong id="m-visits">0</strong></div>
-        <div><span>Tráfico Activo</span><strong id="m-active">0</strong></div>
+    <!-- 2. CALCULADORA Y AGENTE -->
+    <section class="card">
+      <h2>Calcula tu Fuga y Resuelve Dudas</h2>
+      <p>Estima cuánto dinero pierdes al mes por errores en tu web o habla directo con el Agente técnico.</p>
+      <div class="btn-row">
+        <button type="button" onclick="window.location.href='/calculadora.html'" class="action btn-outline">Calculadora ➔</button>
+        <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">Agente en Vivo ➔</button>
+      </div>
+    </section>
+
+    <!-- 3. ACTIVACIÓN Y PAGO CON KUNFUPAY -->
+    <section id="step-payment" class="card">
+      <h2>Activa tu Licencia o Auditoría</h2>
+      <p>Si empiezas con la Auditoría 24h ($450), el 100% se acredita si activas SERYX en los próximos 7 días.</p>
+
+      <div class="plan-grid">
+        <button type="button" class="plan-opt active" data-plan="CONSULTORIA_450">
+          <div><strong>Auditoría 24h (Consultoría)</strong><small>Reporte de fallos + 100% acreditable</small></div>
+          <span class="price">$450</span>
+        </button>
+        <button type="button" class="plan-opt" data-plan="SERYX_1500">
+          <div><strong>SERYX • Cupos 1–2</strong><small>API + Slack/Push + Recuperación leads</small></div>
+          <span class="price">$1,500</span>
+        </button>
+        <button type="button" class="plan-opt" data-plan="SERYX_2750">
+          <div><strong>SERYX • Cupos 3–10</strong><small>Infraestructura completa anual</small></div>
+          <span class="price">$2,750</span>
+        </button>
       </div>
 
-      <!-- 4A. SUBIR AUDIENCIA ESCRITA -->
-      <div id="phase-audience" style="display:flex; flex-direction:column; gap:12px;">
-        <p style="color:#fff; font-weight:600;">Paso 1: Define tu Audiencia</p>
-        <div class="field-wrap">
-          <label for="audience-text" class="field-label">Países, Nicho, Ticket Promedio y Rango de Edad</label>
-          <textarea id="audience-text" placeholder="Ej: US, MX • SaaS B2B • $2,500 • 25-55 años"></textarea>
-        </div>
-        <button type="button" id="btn-send-audience" class="action btn-white">Enviar Audiencia ➔</button>
+      <div class="field-group">
+        <label for="pay-country">País de Pago (Habilita bancos y tarjetas locales)</label>
+        <select id="pay-country">
+          <option value="US">Estados Unidos (Visa / Mastercard / ACH)</option>
+          <option value="ES">España (Tarjeta / SEPA)</option>
+          <option value="MX">México (SPEI / Tarjeta)</option>
+          <option value="CO">Colombia (PSE / Tarjeta)</option>
+          <option value="CL">Chile (Webpay / Transferencia / Tarjeta)</option>
+          <option value="PE">Perú (Banca Local / Tarjeta)</option>
+          <option value="AE">Emiratos Árabes (Tarjeta / Banco Local)</option>
+          <option value="OTHER">Otro País (Visa / Mastercard Internacional)</option>
+        </select>
       </div>
 
-      <!-- 4B. PANEL CARGANDO AUDIENCIA -->
-      <div id="phase-loading-audience" class="processing-box hidden">
-        <div class="mini-breath">S</div>
-        <strong style="font-size:0.9rem;">Procesando e inyectando audiencia...</strong>
-        <p style="font-size:0.78rem;">Calibrando segmentación en la red S#1</p>
+      <div class="field-group">
+        <label for="pay-email">Correo para recibir tu API Key y acceso</label>
+        <input type="email" id="pay-email" placeholder="tu@agencia.com" />
       </div>
 
-      <!-- 4C. SUBIR IMAGEN (SE DESBLOQUEA DESPUÉS DE LA AUDIENCIA) -->
-      <div id="phase-image" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
-        <div class="status-ok">✓ Audiencia inyectada correctamente</div>
-        <p style="color:#fff; font-weight:600;">Paso 2: Sube el creativo desde tu galería</p>
-
-        <input type="file" id="gallery-input" accept="image/*" class="hidden" />
-        <label for="gallery-input" class="upload-box">
-          <strong style="font-size:0.9rem;">↑ Seleccionar imagen de galería</strong>
-          <span style="font-size:0.76rem; color:#a1a1aa;">Toca para subir y activar métricas</span>
+      <!-- 2 CASILLAS LEGALES OBLIGATORIAS -->
+      <div class="legal-box">
+        <label class="legal-row">
+          <input type="checkbox" id="chk-privacy">
+          <span>Acepto los <a href="/privacidad y datos.html" target="_blank">Términos de Privacidad y Datos</a>.</span>
         </label>
-
-        <img id="gallery-preview" class="upload-preview hidden" alt="Vista previa" />
-        <div id="upload-status-ok" class="status-ok hidden">✓ OK. Listo — Métricas actualizadas</div>
+        <label class="legal-row">
+          <input type="checkbox" id="chk-terms">
+          <span>Acepto las <a href="/condiciones.html" target="_blank">Condiciones de Uso</a> de SERYX.</span>
+        </label>
       </div>
 
-      <button type="button" id="btn-test-notif" class="action btn-outline">Probar Notificación</button>
-
-      <!-- AGENTE DE SOPORTE TÉCNICO (PUSH) -->
-      <div style="display:flex; flex-direction:column; gap:10px; padding-top:10px; border-top:1px solid #262626;">
-        <p style="color:#fff; font-weight:600;">Agente de Soporte Técnico</p>
-        <button type="button" id="btn-sup-enable-push" class="action btn-outline">
-          Activar Push (SUPERVISOR)
-        </button>
-        <button type="button" id="btn-sup-sim-error" class="action btn-white">
-          Simular Error de Botón
-        </button>
-        <p id="sup-support-status" style="font-size:0.78rem; color:#d4d4d8; min-height:18px;"></p>
+      <div class="pay-methods-note">
+        Procesado de forma segura por <strong>KunfuPay</strong> • Visa, Mastercard y banca local según tu país.
       </div>
 
-      <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">
-        Probar Agente en Vivo
-      </button>
-      <button type="button" id="btn-logout" class="action btn-outline">Cerrar Sesión</button>
+      <button type="button" id="btn-pay-kunfu" class="action btn-white">PAGAR $450 USD CON KUNFUPAY ➔</button>
     </section>
   </div>
 
-  <script src="/js/biometria.js"></script>
-  <script src="/js/soporte-push.js"></script>
+  <!-- SERYX SDK (Mide avance 50%, 70%, 80% para tu CRON) -->
+  <script src="https://apisimulacion-3re4.onrender.com/seryx.js"></script>
   <script src="/js/moods.js"></script>
   <script>
-    // 👇 PEGA AQUÍ LA URL DE TU BACKEND DE PRUEBA EN RENDER (sin barra al final)
-    const PAY_API_URL = 'https://apisimulacion-3re4.onrender.com';
+    const API_URL = 'https://apisimulacion-3re4.onrender.com';
 
-    // 1. ANIMACIÓN DE INTRO 0% A 100%
+    if (window.SeryxSDK) {
+      SeryxSDK.init({ apiUrl: API_URL, mode: 'OUTREACH' });
+    }
+
     (function runIntro() {
       const loader = document.getElementById('intro-loader');
       const pctEl = document.getElementById('intro-percent');
       const barEl = document.getElementById('intro-bar');
       let pct = 0;
-
-      const timer = setInterval(() => {
-        pct += Math.floor(Math.random() * 6) + 3;
+      const t = setInterval(() => {
+        pct += Math.floor(Math.random() * 9) + 6;
         if (pct >= 100) {
           pct = 100;
-          clearInterval(timer);
-          setTimeout(() => loader.classList.add('fade-out'), 260);
+          clearInterval(t);
+          setTimeout(() => loader.classList.add('fade-out'), 200);
         }
         pctEl.textContent = `${pct}%`;
         barEl.style.width = `${pct}%`;
-      }, 65);
+      }, 45);
     })();
 
-    const sesion = SodieBiometria.obtenerSesion();
-    const isAdminInspect = new URLSearchParams(window.location.search).get('admin') === 'true';
-    let selectedWallet = '';
-    let generatedClientId = '';
-    let signedName = '';
+    const params = new URLSearchParams(window.location.search);
+    const leadId = params.get('leadId') || '';
+    const tipo = (params.get('type') || 'CONSULTORIA').toUpperCase();
 
-    if (!sesion) {
-      window.location.href = '/index.html';
+    if (leadId) document.getElementById('lead-badge').textContent = leadId;
+    document.getElementById('video-type-pill').textContent = tipo;
+
+    const videoSrc = document.getElementById('main-video-src');
+    const videoEl = document.getElementById('main-demo-video');
+    if (tipo === 'PRODUCTO') {
+      videoSrc.src = '/video/producto.mp4';
+      document.getElementById('video-title').textContent = 'Demo SERYX • Sistema Completo';
+      document.getElementById('video-desc').textContent = 'Alertas en tiempo real a Slack/Push y recuperación automática de clientes que abandonan por error.';
     } else {
-      document.getElementById('role-badge').textContent = isAdminInspect ? 'ADMIN → VISTA SUP' : (sesion.role || sesion.userId);
-      document.getElementById('c-time').textContent = new Date().toLocaleTimeString();
+      videoSrc.src = '/video/consultoria.mp4';
     }
+    videoEl.load();
 
-    // Si Admin entra a inspeccionar la vista del Supervisor, carga los datos en vivo del backend
-    if (isAdminInspect && sesion && sesion.role === 'ADMIN') {
-      const btnBack = document.getElementById('btn-back-admin');
-      btnBack.classList.remove('hidden');
-      btnBack.addEventListener('click', () => { window.location.href = '/panel.html'; });
+    const PLANS = {
+      CONSULTORIA_450: { amount: 450, label: 'PAGAR $450 USD CON KUNFUPAY ➔' },
+      SERYX_1500:      { amount: 1500, label: 'PAGAR $1,500 USD CON KUNFUPAY ➔' },
+      SERYX_2750:      { amount: 2750, label: 'PAGAR $2,750 USD CON KUNFUPAY ➔' }
+    };
+    let activePlan = 'CONSULTORIA_450';
 
-      document.getElementById('step-payment').classList.add('hidden');
-      document.getElementById('step-dashboard').classList.remove('hidden');
-
-      const pintarVistaInspeccion = (saved) => {
-        if (saved) {
-          document.getElementById('dash-id-pill').textContent = saved.clientId || 'SUP-#01';
-          document.getElementById('dash-welcome').textContent = `Inspeccionando vista de ${saved.name || 'Supervisor'} (Audiencia: ${saved.audience || 'Pendiente'})`;
-          document.getElementById('m-spend').textContent = saved.metrics?.spend || '$0';
-          document.getElementById('m-reach').textContent = saved.metrics?.reach || '0';
-          document.getElementById('m-visits').textContent = saved.metrics?.visits || '0';
-          document.getElementById('m-active').textContent = saved.metrics?.active || '0';
-        } else {
-          document.getElementById('dash-id-pill').textContent = 'SUP-#01';
-          document.getElementById('dash-welcome').textContent = 'Vista previa de Supervisor (métricas iniciales).';
-        }
-      };
-
-      pintarVistaInspeccion(JSON.parse(localStorage.getItem('sodie_sim_supervisor_state') || 'null'));
-
-      fetch(`${PAY_API_URL}/api/pay/admin-data`)
-        .then(r => r.json())
-        .then(d => { if (d.ok && d.supervisorState) pintarVistaInspeccion(d.supervisorState); })
-        .catch(() => {});
-    }
-
-    // IP pública para contrato
-    fetch('https://api.ipify.org?format=json')
-      .then(r => r.json())
-      .then(d => { document.getElementById('c-ip').textContent = d.ip; })
-      .catch(() => { document.getElementById('c-ip').textContent = '127.0.0.1'; });
-
-    function mostrarToast(texto) {
+    function mostrarToast(msg) {
       const t = document.getElementById('toast');
-      t.textContent = texto;
+      t.textContent = msg;
       t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 3200);
+      setTimeout(() => t.classList.add('hidden'), 2800);
     }
 
-    function guardarEstadoSupervisor(extra = {}) {
-      const current = JSON.parse(localStorage.getItem('sodie_sim_supervisor_state') || '{}');
-      const updated = {
-        ...current,
-        clientId: generatedClientId || current.clientId || 'SUP-#01',
-        name: signedName || current.name || 'Supervisor',
-        updatedAt: new Date().toLocaleTimeString(),
-        ...extra
-      };
-      localStorage.setItem('sodie_sim_supervisor_state', JSON.stringify(updated));
-
-      // Sincroniza audiencia y métricas con el backend para Admin en vivo
-      fetch(`${PAY_API_URL}/api/pay/metrics`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updated)
-      }).catch(() => {});
-    }
-
-    // PASO 1: Wallets y Pago
-    document.getElementById('btn-open-wallets').addEventListener('click', () => {
-      document.getElementById('btn-open-wallets').classList.add('hidden');
-      document.getElementById('wallets-container').classList.remove('hidden');
-    });
-
-    document.querySelectorAll('.wallet-opt').forEach(btn => {
+    document.querySelectorAll('.plan-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.wallet-opt').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        selectedWallet = btn.dataset.wallet;
+        document.querySelectorAll('.plan-opt').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activePlan = btn.dataset.plan;
+        document.getElementById('btn-pay-kunfu').textContent = PLANS[activePlan].label;
       });
     });
 
-    document.getElementById('btn-validate-payment').addEventListener('click', () => {
-      if (!selectedWallet) { mostrarToast('Elige una wallet primero.'); return; }
-      const btn = document.getElementById('btn-validate-payment');
+    // CONEXIÓN CON TU BACKEND -> KUNFUPAY CHECKOUT
+    document.getElementById('btn-pay-kunfu').addEventListener('click', async () => {
+      const okPriv = document.getElementById('chk-privacy').checked;
+      const okTerm = document.getElementById('chk-terms').checked;
+      const email = document.getElementById('pay-email').value.trim();
+      const country = document.getElementById('pay-country').value;
+
+      if (!okPriv || !okTerm) {
+        return mostrarToast('Marca Términos de Privacidad y Condiciones de Uso.');
+      }
+      if (!email || !email.includes('@')) {
+        return mostrarToast('Escribe un correo válido para enviarte tu API Key.');
+      }
+
+      const btn = document.getElementById('btn-pay-kunfu');
       btn.disabled = true;
-      btn.textContent = 'Validando transacción en red...';
+      btn.textContent = 'Conectando con KunfuPay...';
 
-      setTimeout(() => {
-        const num = Math.floor(1000 + Math.random() * 9000);
-        const prefix = (sesion && sesion.role === 'ADMIN') ? 'ADM' : 'SUP';
-        generatedClientId = `${prefix}-#${num}`;
-
-        // Guarda en local y dispara POST /api/pay/superviser para Push a ADMIN
-        const payList = JSON.parse(localStorage.getItem('sodie_sim_payments') || '[]');
-        payList.unshift({
-          clientId: generatedClientId,
-          amount: '$50,000 USDC',
-          wallet: selectedWallet,
-          time: new Date().toLocaleTimeString()
-        });
-        localStorage.setItem('sodie_sim_payments', JSON.stringify(payList.slice(0, 15)));
-
-        fetch(`${PAY_API_URL}/api/pay/superviser`, {
+      try {
+        const res = await fetch(`${API_URL}/api/pay/kunfupay/create`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            clientId: generatedClientId,
-            amount: '$50,000 USDC',
-            wallet: selectedWallet,
-            name: signedName || 'Supervisor'
+            plan: activePlan,
+            amount: PLANS[activePlan].amount,
+            country,
+            email,
+            leadId
           })
-        }).catch(() => {});
-
-        guardarEstadoSupervisor({ wallet: selectedWallet });
-
-        document.getElementById('generated-id-banner').textContent = `✓ Pago Validado • ID: ${generatedClientId}`;
-        document.getElementById('c-client-id').textContent = generatedClientId;
-        document.getElementById('c-wallet').textContent = selectedWallet;
-        document.getElementById('dash-id-pill').textContent = generatedClientId;
-
-        document.getElementById('step-payment').classList.add('hidden');
-        document.getElementById('step-terms').classList.remove('hidden');
-        mostrarToast(`Pago confirmado con ${selectedWallet}`);
-      }, 1100);
-    });
-
-    // PASO 2 -> PASO 3
-    document.getElementById('btn-next-contract').addEventListener('click', () => {
-      if (!document.getElementById('chk-terms').checked) {
-        mostrarToast('Marca la casilla de términos para continuar.');
-        return;
-      }
-      document.getElementById('step-terms').classList.add('hidden');
-      document.getElementById('step-contract').classList.remove('hidden');
-    });
-
-    // PASO 3 -> PASO 4
-    document.getElementById('btn-sign-contract').addEventListener('click', () => {
-      signedName = document.getElementById('c-fullname').value.trim();
-      if (!signedName) { mostrarToast('Escribe tu nombre para firmar.'); return; }
-      guardarEstadoSupervisor({ name: signedName });
-      document.getElementById('dash-welcome').textContent = `Bienvenido ${signedName}. Define tu audiencia para activar el sistema.`;
-      document.getElementById('step-contract').classList.add('hidden');
-      document.getElementById('step-dashboard').classList.remove('hidden');
-      mostrarToast(`Contrato firmado por ${signedName} ✓`);
-    });
-
-    // PASO 4A -> 4B -> 4C: AUDIENCIA ESCRITA -> CARGANDO -> DESBLOQUEAR IMAGEN
-    document.getElementById('btn-send-audience').addEventListener('click', () => {
-      const audText = document.getElementById('audience-text').value.trim();
-      if (!audText) {
-        mostrarToast('Escribe tu audiencia antes de enviar.');
-        return;
-      }
-      document.getElementById('phase-audience').classList.add('hidden');
-      document.getElementById('phase-loading-audience').classList.remove('hidden');
-
-      setTimeout(() => {
-        guardarEstadoSupervisor({ audience: audText });
-        document.getElementById('phase-loading-audience').classList.add('hidden');
-        document.getElementById('phase-image').classList.remove('hidden');
-        mostrarToast('Audiencia cargada. Ahora sube tu imagen.');
-      }, 2200);
-    });
-
-    // PASO 4C: SUBIR IMAGEN -> "OK. Listo" + ACTUALIZAR MÉTRICAS
-    document.getElementById('gallery-input').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const preview = document.getElementById('gallery-preview');
-      preview.src = URL.createObjectURL(file);
-      preview.classList.remove('hidden');
-      document.getElementById('upload-status-ok').classList.remove('hidden');
-
-      const newMetrics = { spend: '$4,850', reach: '74,200', visits: '1,640', active: '46' };
-      document.getElementById('m-spend').textContent = newMetrics.spend;
-      document.getElementById('m-reach').textContent = newMetrics.reach;
-      document.getElementById('m-visits').textContent = newMetrics.visits;
-      document.getElementById('m-active').textContent = newMetrics.active;
-
-      guardarEstadoSupervisor({ metrics: newMetrics });
-      mostrarToast('Listo — Métricas actualizadas');
-    });
-
-      setTimeout(() => {
-        window.location.href = '/supervisor.html';
-      }, 1500);
-
-
-    // Notificación y Logout
-    document.getElementById('btn-test-notif').addEventListener('click', async () => {
-      mostrarToast('Notificación S#1: Campaña y métricas sincronizadas.');
-      if ('Notification' in window) {
-        const perm = await Notification.requestPermission();
-        if (perm === 'granted') {
-          new Notification('S#1 Simulación', { body: 'Tu panel y métricas fueron actualizados.' });
+        });
+        const data = await res.json();
+        if (data.ok && data.checkoutUrl) {
+          window.location.href = data.checkoutUrl;
+        } else {
+          mostrarToast(data.error || 'No se pudo iniciar la pasarela.');
+          btn.disabled = false;
+          btn.textContent = PLANS[activePlan].label;
         }
+      } catch {
+        mostrarToast('Error conectando con el servidor de pagos.');
+        btn.disabled = false;
+        btn.textContent = PLANS[activePlan].label;
       }
-    });
-
-    document.getElementById('btn-logout').addEventListener('click', () => {
-      SodieBiometria.cerrarSesion();
-      window.location.href = '/index.html';
     });
   </script>
 </body>
