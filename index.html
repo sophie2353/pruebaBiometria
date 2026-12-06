@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>S#1 • Acceso</title>
+  <title>SERYX • Acceso</title>
   <meta name="theme-color" content="#000000">
 
   <!-- PWA & iOS -->
   <link rel="manifest" href="/manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="S#1">
+  <meta name="apple-mobile-web-app-title" content="SERYX">
   <link rel="apple-touch-icon" href="/icon.jpg">
 
   <style>
@@ -22,7 +22,7 @@
       padding: 20px;
     }
     .card {
-      width: 100%; max-width: 390px; padding: 32px 24px; border-radius: 24px;
+      width: 100%; max-width: 400px; padding: 32px 24px; border-radius: 24px;
       background: rgba(12, 12, 12, 0.92); border: 1px solid #262626;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
       display: flex; flex-direction: column; gap: 16px;
@@ -30,23 +30,22 @@
     .header-brand {
       display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px;
     }
-    /* Emblema en CSS puro (imposible que se rompa) */
     .emblem {
       width: 58px; height: 58px; border-radius: 50%;
       border: 2px solid #fff; display: flex; align-items: center; justify-content: center;
       font-size: 1.45rem; font-weight: 800; letter-spacing: -1px;
       box-shadow: 0 0 0 5px #000, 0 0 0 6px #2e2e2e;
     }
-    h1 { margin: 0; font-size: 1.2rem; letter-spacing: 3px; font-weight: 700; }
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: 3px; font-weight: 800; }
     .sub { margin: 0; font-size: 0.78rem; color: #8e8e93; text-align: center; }
 
     .role-tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       padding: 4px; border-radius: 12px; background: #000; border: 1px solid #262626;
     }
     .role-btn {
-      padding: 10px; border-radius: 9px; border: none; background: transparent;
-      color: #8e8e93; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.5px;
+      padding: 10px 6px; border-radius: 9px; border: none; background: transparent;
+      color: #8e8e93; font-weight: 700; font-size: 0.74rem; letter-spacing: 0.5px;
       cursor: pointer; transition: all 0.2s ease;
     }
     .role-btn.active { background: #fff; color: #000; }
@@ -84,16 +83,24 @@
   </style>
 </head>
 <body>
+  <script>
+    // Si entra un prospecto desde tu link de seguimiento (/v/:leadId), va directo a flujo.html
+    if (new URLSearchParams(window.location.search).has('leadId')) {
+      window.location.replace('/flujo.html' + window.location.search);
+    }
+  </script>
+
   <main class="card">
     <div class="header-brand">
       <div class="emblem">S</div>
-      <h1>S#1</h1>
-      <p class="sub">Verificación Biométrica • Entorno Simulado</p>
+      <h1>SERYX</h1>
+      <p class="sub">Verificación Biométrica • Acceso Operativo</p>
     </div>
 
     <div class="role-tabs">
       <button type="button" class="role-btn active" data-role="ADMIN">ADMIN</button>
       <button type="button" class="role-btn" data-role="SUPERVISOR">SUPERVISOR</button>
+      <button type="button" class="role-btn" data-role="CLIENTE">CLIENTE</button>
     </div>
 
     <div class="field-wrap">
@@ -106,10 +113,13 @@
         1. Registrar Huella / Face ID
       </button>
       <button type="button" id="btn-bio-login" class="action btn-white">
-        2. Entrar al Flujo ➔
+        2. Entrar al Panel ➔
+      </button>
+      <button type="button" onclick="window.location.href='/flujo.html'" class="action btn-outline" style="font-size:0.82rem; padding:11px;">
+        Ver Flujo Público (Video + Pago)
       </button>
       <button type="button" id="btn-install-pwa" class="action btn-install hidden">
-        ↓ Instalar App S#1
+        ↓ Instalar App SERYX
       </button>
     </div>
 
@@ -125,33 +135,26 @@
     const statusEl = document.getElementById('bio-status');
     const userInput = document.getElementById('bio-user-id');
 
-    // Registro de Service Worker (obligatorio para PWA y Push)
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
 
-    // Lógica de instalación Web App (Android + iOS)
+    // Instalación PWA (Android + iOS)
     const btnInstall = document.getElementById('btn-install-pwa');
     const iosTip = document.getElementById('ios-install-tip');
     let deferredPrompt = null;
-
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
 
     if (!isStandalone) {
-      // Android / Chrome
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
         btnInstall.classList.remove('hidden');
       });
-
-      // iPhone / Safari
-      if (isIOS) {
-        btnInstall.classList.remove('hidden');
-      }
+      if (isIOS) btnInstall.classList.remove('hidden');
 
       btnInstall.addEventListener('click', async () => {
         if (deferredPrompt) {
@@ -165,10 +168,10 @@
       });
     }
 
-    // Selector de Rol
-    document.querySelectorAll('.role-btn').forEach(btn => {
+    // Selector de Rol (ADMIN / SUPERVISOR / CLIENTE)
+    document.querySelectorAll('.role-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.role-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         userInput.value = btn.dataset.role;
         statusEl.textContent = '';
@@ -182,12 +185,14 @@
       statusEl.textContent = res.ok ? `✅ Biometría registrada para ${res.userId}.` : `❌ ${res.error}`;
     });
 
-    // Login Biométrico
+    // Login Biométrico -> Redirección según rol
     document.getElementById('btn-bio-login').addEventListener('click', async () => {
       statusEl.textContent = 'Validando biometría...';
       const res = await SodieBiometria.validar(userInput.value);
       if (res.ok) {
-        window.location.href = res.role === 'ADMIN' ? '/panel.html' : '/flujo.html';
+        if (res.role === 'ADMIN') window.location.href = '/admin.html';
+        else if (res.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
+        else window.location.href = '/client.html';
       } else {
         statusEl.textContent = `❌ ${res.error}`;
       }
