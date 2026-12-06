@@ -2,252 +2,241 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>S#1 • Panel Admin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SERYX • Panel Admin</title>
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/css/moods.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0; min-height: 100vh; background: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 20px 44px 48px 16px; display: flex; flex-direction: column; align-items: center;
+      padding: 16px 16px 96px;
     }
-    .shell { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 16px; }
+    .shell { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px 16px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 1.5px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1.5px; }
     .emblem-sm {
       width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #fff;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 0.8rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem;
     }
     .badge {
-      font-size: 0.72rem; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid #fff; color: #fff; font-weight: 600;
+      font-size: 0.7rem; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #fff; color: #fff; font-weight: 700;
     }
+
+    /* KPIs INICIO */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi-box {
+      padding: 14px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .kpi-box span { font-size: 0.72rem; color: var(--sub, #a1a1aa); }
+    .kpi-box strong { font-size: 1.35rem; color: #fff; }
+
+    /* PANELES Y TARJETAS */
+    .view-panel { display: none; flex-direction: column; gap: 14px; }
+    .view-panel.active { display: flex; }
     .card {
-      padding: 20px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
-      display: flex; flex-direction: column; gap: 14px;
+      padding: 18px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
+      display: flex; flex-direction: column; gap: 12px;
     }
-    h2 { margin: 0; font-size: 1.05rem; letter-spacing: 0.3px; }
-    p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
+    h2 { margin: 0; font-size: 1rem; }
+    p { margin: 0; font-size: 0.82rem; color: var(--sub, #a1a1aa); line-height: 1.4; }
 
-    .feed-list { display: flex; flex-direction: column; gap: 10px; max-height: 220px; overflow-y: auto; }
-    .feed-item {
+    .lead-card, .feed-item {
       padding: 12px 14px; border-radius: 12px; background: #000;
-      border: 1px solid #333; border-left: 3px solid var(--accent, #fff);
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      border: 1px solid #262626; border-left: 3px solid var(--accent, #fff);
+      display: flex; flex-direction: column; gap: 8px;
     }
-    .feed-item strong { display: block; font-size: 0.9rem; }
-    .feed-item small { color: var(--sub, #8e8e93); font-size: 0.75rem; }
+    .feed-item { flex-direction: row; justify-content: space-between; align-items: center; }
+    .lead-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .lead-card small, .feed-item small { color: var(--sub, #8e8e93); font-size: 0.74rem; }
+    .copy-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-btn {
+      padding: 7px 10px; border-radius: 9px; font-size: 0.74rem; font-weight: 700;
+      background: #111; color: #fff; border: 1px solid #3f3f46; cursor: pointer;
+    }
+    .mini-btn.white { background: #fff; color: #000; border-color: #fff; }
     .empty-box {
-      padding: 16px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px dashed #333;
-      text-align: center; font-size: 0.8rem; color: var(--sub, #71717a);
+      padding: 16px; border-radius: 12px; border: 1px dashed #333;
+      text-align: center; font-size: 0.8rem; color: #71717a;
     }
 
-    .meta-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-      padding: 14px; border-radius: 14px; background: #000; border: 1px solid #262626; font-size: 0.78rem;
+    input, select {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      background: #000; border: 1px solid #333; color: #fff; font-size: 0.84rem;
     }
-    .meta-grid span { color: var(--sub, #71717a); display: block; margin-bottom: 2px; }
-    .meta-grid strong { color: #fff; font-size: 0.95rem; }
-
-    button {
-      width: 100%; padding: 13px; border-radius: 12px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    button.action {
+      width: 100%; padding: 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
     }
     .btn-white { background: #fff; color: #000; border: none; }
     .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
+    /* BARRA FLOTANTE HORIZONTAL (MÓVIL) / RECTANGULAR DERECHA (DESKTOP) */
+    .floating-nav {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 24px); max-width: 540px; z-index: 9000;
+      background: rgba(10, 10, 10, 0.94); backdrop-filter: blur(18px);
+      border: 1px solid #333; border-radius: 16px; padding: 7px;
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    }
+    .floating-nav::-webkit-scrollbar { display: none; }
+    .nav-tab {
+      flex: 0 0 auto; padding: 9px 12px; border-radius: 10px; background: transparent;
+      border: 1px solid transparent; color: #a1a1aa; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .nav-tab.active { background: #fff; color: #000; }
+
     .toast {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      width: 90%; max-width: 380px; padding: 14px 16px; border-radius: 14px;
-      background: var(--btn-bg, #fff); color: var(--btn-text, #000); font-size: 0.85rem; font-weight: 700;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.4); z-index: 9999; text-align: center;
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      width: 90%; max-width: 380px; padding: 12px 16px; border-radius: 12px;
+      background: #fff; color: #000; font-size: 0.82rem; font-weight: 700;
+      text-align: center; z-index: 9999;
     }
     .hidden { display: none !important; }
+
+    @media (min-width: 900px) {
+      body { padding-bottom: 24px; }
+      .shell { display: grid; grid-template-columns: 1fr 230px; align-items: start; gap: 20px; }
+      .topbar { grid-column: 1 / -1; }
+      .kpi-grid { grid-template-columns: repeat(5, 1fr); }
+      .main-col { grid-column: 1 / 2; display: flex; flex-direction: column; gap: 16px; }
+      .floating-nav {
+        position: sticky; top: 18px; bottom: auto; left: auto; transform: none;
+        width: 100%; max-width: none; flex-direction: column; overflow: visible;
+        grid-column: 2 / 3;
+      }
+      .nav-tab { text-align: left; padding: 11px 14px; font-size: 0.82rem; }
+    }
   </style>
 </head>
-<body>
+<body data-role="ADMIN">
   <div id="toast" class="toast hidden"></div>
 
   <div class="shell">
     <header class="topbar">
       <div class="brand">
         <span class="emblem-sm">S</span>
-        <span>S#1 ADMIN</span>
+        <span>SERYX • ADMIN</span>
       </div>
       <span class="badge">CONTROL TOTAL</span>
     </header>
 
-    <!-- 1. NOTIFICACIONES DE PAGO EN VIVO -->
-    <section class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>Notificaciones de Pago</h2>
-        <span id="pay-count" class="badge">0</span>
-      </div>
-      <div id="payments-feed" class="feed-list">
-        <div class="empty-box">Esperando confirmación de pago del Supervisor...</div>
-      </div>
-      <div class="btn-row">
-        <button type="button" id="btn-sim-incoming" class="btn-outline" style="padding:10px; font-size:0.78rem;">+ Simular Pago</button>
-        <button type="button" id="btn-clear-feed" class="btn-outline" style="padding:10px; font-size:0.78rem;">Limpiar</button>
-      </div>
-    </section>
+    <div class="main-col">
+      <!-- INICIO: BIENVENIDA + KPIs -->
+      <section class="kpi-grid">
+        <div class="kpi-box"><span>Contactos semana</span><strong id="kpi-week">0</strong></div>
+        <div class="kpi-box"><span>Respuestas</span><strong id="kpi-replies">0</strong></div>
+        <div class="kpi-box"><span>Clientes</span><strong id="kpi-clients">0</strong></div>
+        <div class="kpi-box"><span>Alertas seguimiento</span><strong id="kpi-followups">0</strong></div>
+        <div class="kpi-box"><span>Alertas errores</span><strong id="kpi-errors">0</strong></div>
+      </section>
 
-    <!-- 2. AGENTE DE SOPORTE PUSH (ADMIN) + PRUEBA DE BANNER 5s -->
-    <section class="card">
-      <h2>Agente de Soporte (Push)</h2>
-      <p>Activa tus notificaciones, prueba el banner real con pantalla bloqueada o libera botones del Supervisor.</p>
+      <!-- 1. CONTACTOS HOY -->
+      <section id="view-hoy" class="view-panel active card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>Contactos Hoy (20 diarios)</h2>
+          <span id="count-hoy" class="badge">0 hoy</span>
+        </div>
+        <div id="list-hoy" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </section>
 
-      <button type="button" id="btn-adm-enable-push" class="btn-outline">
-        1. Activar Push en este Teléfono
-      </button>
-      <button type="button" id="btn-adm-test-push" class="btn-outline">
-        2. Probar Push Real (llega en 5s)
-      </button>
-      <button type="button" id="btn-adm-resolve-error" class="btn-white">
-        3. Resolver Error y Activar Botón
-      </button>
-      <p id="adm-support-status" style="font-size:0.78rem; color:#d4d4d8; min-height:18px;"></p>
-    </section>
+      <!-- 2. SEGUIMIENTO + LISTOS -->
+      <section id="view-seguimiento" class="view-panel card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2>Seguimiento (72h ≥70% / Día 7 >80%)</h2>
+          <button class="mini-btn" onclick="document.getElementById('box-seg-done').classList.toggle('hidden')">Ver Listos</button>
+        </div>
+        <div id="list-seguimiento" style="display:flex; flex-direction:column; gap:10px;"></div>
 
-    <!-- 3. RESUMEN COMPACTO: SUPERVISOR + CLIENTES -->
-    <section class="card">
-      <h2>Resumen Supervisor y Clientes</h2>
-      <p id="sup-summary">Sincronizando actividad de Supervisor y 4 clientes activos...</p>
+        <div id="box-seg-done" class="hidden" style="margin-top:8px; padding-top:12px; border-top:1px solid #262626;">
+          <h2 style="font-size:0.9rem; margin-bottom:8px;">Seguimientos Listos</h2>
+          <div id="list-seguimiento-done" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </section>
 
-      <div class="meta-grid">
-        <div><span>Pago Supervisor</span><strong id="adm-sup-pay">Pendiente</strong></div>
-        <div><span>Clientes Activos</span><strong id="adm-clients-total">4 ($200,000)</strong></div>
-        <div><span>Inversión Total</span><strong id="adm-sup-spend">$17,660</strong></div>
-        <div><span>Alcance Global</span><strong id="adm-sup-reach">293,400</strong></div>
-      </div>
+      <!-- 3. RESPUESTAS -->
+      <section id="view-respuestas" class="view-panel card">
+        <h2>Respuestas Positivas</h2>
+        <p>Leads con link enviado y rastreo de video + avance activo.</p>
+        <div id="list-respuestas" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </section>
 
-      <button type="button" id="btn-enter-supervisor" class="btn-white">
-        Entrar a Vista Supervisor ➔
-      </button>
-      <button type="button" onclick="window.location.href='/client.html?admin=true'" class="btn-outline">
-        Entrar a Vista Cliente ➔
-      </button>
-      <div class="btn-row">
-        <button type="button" onclick="window.location.href='/agente.html'" class="btn-white" style="font-size:0.8rem;">
-          Agente en Vivo
-        </button>
-        <button type="button" onclick="window.location.href='/calculadora.html'" class="btn-outline" style="font-size:0.8rem;">
-          Calculadora ➔
-        </button>
-      </div>
-      <button type="button" id="btn-logout" class="btn-outline">Cerrar Sesión</button>
-    </section>
+      <!-- 4. RECHAZOS -->
+      <section id="view-rechazos" class="view-panel card">
+        <h2>Rechazos / Descartados</h2>
+        <div class="empty-box">Los leads descartados salen automáticamente del CRON diario.</div>
+      </section>
+
+      <!-- 5. ACCESOS (Push, Test 10s, Carga Masiva) -->
+      <section id="view-accesos" class="view-panel card">
+        <h2>Accesos, Push y Test</h2>
+        <div class="btn-row">
+          <button type="button" id="btn-enable-push" class="action btn-outline">1. Activar Push</button>
+          <button type="button" id="btn-run-test" class="action btn-white">2. Prueba Test (10s)</button>
+        </div>
+        <p id="push-status" style="min-height:18px;"></p>
+
+        <div style="padding-top:12px; border-top:1px solid #262626; display:flex; flex-direction:column; gap:8px;">
+          <h2>Carga Masiva (Divide 50/50 Admin y Supervisor)</h2>
+          <input type="file" id="csv-upload" accept=".csv,.xlsx" />
+          <button type="button" id="btn-upload-leads" class="action btn-white">Subir Lista y Generar IDs</button>
+          <p id="upload-status"></p>
+        </div>
+
+        <button type="button" id="btn-logout" class="action btn-outline">Cerrar Sesión</button>
+      </section>
+
+      <!-- 6. PANEL CLIENTE (ADMIN VE DIRECTAMENTE) -->
+      <section id="view-cliente" class="view-panel card">
+        <h2>Panel Cliente (Acceso Directo Admin)</h2>
+        <p>Genera API Keys aisladas o entra directo a la vista de Supervisor y Cliente.</p>
+        <input type="text" id="new-client-name" placeholder="Nombre de la Agencia / Cliente" />
+        <select id="new-client-plan">
+          <option value="CONSULTORIA_450">Consultoría 24h ($450)</option>
+          <option value="SERYX_1500">SERYX Cupo 1-2 ($1,500)</option>
+          <option value="SERYX_2750">SERYX Cupo 3-10 ($2,750)</option>
+        </select>
+        <button type="button" id="btn-gen-apikey" class="action btn-white">Generar API Key + Client ID</button>
+        <div id="new-apikey-result" class="feed-item hidden"></div>
+
+        <div class="btn-row" style="margin-top:6px;">
+          <button type="button" onclick="window.location.href='/supervisor.html?admin=true'" class="action btn-outline">Vista Supervisor ➔</button>
+          <button type="button" onclick="window.location.href='/client.html?admin=true'" class="action btn-outline">Vista Cliente ➔</button>
+        </div>
+      </section>
+
+      <!-- 7. CALCULADORA Y AGENTE -->
+      <section id="view-herramientas" class="view-panel card">
+        <h2>Calculadora y Agente</h2>
+        <div class="btn-row">
+          <button type="button" onclick="window.location.href='/calculadora.html'" class="action btn-outline">Calculadora ➔</button>
+          <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">Agente en Vivo ➔</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- BARRA FLOTANTE HORIZONTAL (MÓVIL) / RECTANGULAR DERECHA (DESKTOP) -->
+    <nav class="floating-nav">
+      <button class="nav-tab active" data-target="view-hoy">Contactos Hoy</button>
+      <button class="nav-tab" data-target="view-seguimiento">Seguimiento</button>
+      <button class="nav-tab" data-target="view-respuestas">Respuestas</button>
+      <button class="nav-tab" data-target="view-rechazos">Rechazos</button>
+      <button class="nav-tab" data-target="view-accesos">Accesos</button>
+      <button class="nav-tab" data-target="view-cliente">Panel Cliente</button>
+      <button class="nav-tab" data-target="view-herramientas">Calculadora y Agente</button>
+    </nav>
   </div>
 
   <script src="/js/biometria.js"></script>
-  <script src="/js/soporte-push.js"></script>
+  <script src="/js/panel-seryx.js"></script>
   <script src="/js/moods.js"></script>
-  <script>
-    // 👇 PEGA AQUÍ TU URL REAL DE RENDER (sin barra al final)
-    const PAY_API_URL = 'https://apisimulacion-3re4.onrender.com';
-
-    const sesion = SodieBiometria.obtenerSesion();
-    if (!sesion || sesion.role !== 'ADMIN') {
-      window.location.href = '/index.html';
-    }
-
-    function mostrarToast(texto) {
-      const t = document.getElementById('toast');
-      t.textContent = texto;
-      t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 3500);
-    }
-
-    async function cargarDatosAdmin() {
-      let payments = JSON.parse(localStorage.getItem('sodie_sim_payments') || '[]');
-      let supState = JSON.parse(localStorage.getItem('sodie_sim_supervisor_state') || 'null');
-
-      try {
-        const res = await fetch(`${PAY_API_URL}/api/pay/admin-data`);
-        const data = await res.json();
-        if (data.ok) {
-          if (Array.isArray(data.payments) && data.payments.length > 0) payments = data.payments;
-          if (data.supervisorState) {
-            supState = data.supervisorState;
-            localStorage.setItem('sodie_sim_supervisor_state', JSON.stringify(supState));
-          }
-        }
-      } catch {}
-
-      const feedEl = document.getElementById('payments-feed');
-      document.getElementById('pay-count').textContent = payments.length;
-
-      if (payments.length === 0) {
-        feedEl.innerHTML = '<div class="empty-box">Esperando confirmación de pago del Supervisor...</div>';
-      } else {
-        feedEl.innerHTML = payments.map(p => `
-          <div class="feed-item">
-            <div>
-              <strong>${p.amount} • ${p.clientId}</strong>
-              <small>${p.wallet} • ${p.time}</small>
-            </div>
-            <span class="badge">OK</span>
-          </div>
-        `).join('');
-      }
-
-      // Actualiza tarjeta compacta de Supervisor + Clientes
-      const hasSupPay = payments.length > 0;
-      document.getElementById('adm-sup-pay').textContent = hasSupPay ? '$50,000 OK ✓' : 'Pendiente';
-      if (supState) {
-        document.getElementById('sup-summary').textContent = `Última actividad: ${supState.name || 'Supervisor'} (${supState.updatedAt || ''})`;
-      }
-    }
-
-    cargarDatosAdmin();
-    setInterval(cargarDatosAdmin, 6000);
-
-    // BOTÓN DE PRUEBA PUSH REAL (5 SEGUNDOS PARA BLOQUEAR PANTALLA)
-    document.getElementById('btn-adm-test-push').addEventListener('click', async () => {
-      const status = document.getElementById('adm-support-status');
-      status.textContent = '⏳ Bloquea el teléfono o minimiza la app: el Push llega en 5 segundos...';
-      try {
-        const res = await fetch(`${PAY_API_URL}/api/push/test-admin`, { method: 'POST' });
-        const data = await res.json();
-        if (!data.ok) status.textContent = '❌ Primero toca "1. Activar Push" en este teléfono.';
-      } catch {
-        status.textContent = '❌ No se pudo conectar con el backend en Render.';
-      }
-    });
-
-    document.getElementById('btn-enter-supervisor').addEventListener('click', () => {
-      window.location.href = '/supervisor.html?admin=true';
-    });
-
-    document.getElementById('btn-sim-incoming').addEventListener('click', () => {
-      const mock = {
-        clientId: 'SUP-#4092',
-        amount: '$50,000 USDC',
-        wallet: 'VaultX Corporate',
-        time: new Date().toLocaleTimeString()
-      };
-      const list = JSON.parse(localStorage.getItem('sodie_sim_payments') || '[]');
-      list.unshift(mock);
-      localStorage.setItem('sodie_sim_payments', JSON.stringify(list.slice(0, 15)));
-      cargarDatosAdmin();
-      mostrarToast('Pago recibido: SUP-#4092 ($50,000 USDC)');
-    });
-
-    document.getElementById('btn-clear-feed').addEventListener('click', () => {
-      localStorage.removeItem('sodie_sim_payments');
-      cargarDatosAdmin();
-    });
-
-    document.getElementById('btn-logout').addEventListener('click', () => {
-      SodieBiometria.cerrarSesion();
-      window.location.href = '/index.html';
-    });
-  </script>
 </body>
 </html>
