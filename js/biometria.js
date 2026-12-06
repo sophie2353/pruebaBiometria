@@ -135,3 +135,5 @@ const SodieBiometria = (() => {
 
   return { registrar, validar, obtenerSesion, cerrarSesion };
 })();
+
+window.SodieBiometria = SodieBiometria;
