@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Cliente | S#1</title>
+  <title>Panel Cliente | SERYX</title>
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/css/moods.css">
   <style>
@@ -11,7 +11,7 @@
     body {
       margin: 0; min-height: 100vh; background: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 18px 46px 100px 16px; /* Espacio derecho (switcher) e inferior (dock 1-2-3-4) */
+      padding: 18px 16px 100px;
     }
     .shell {
       width: 100%; max-width: 1120px; margin: 0 auto;
@@ -46,10 +46,10 @@
       border: 1px solid #fff; font-weight: 700; letter-spacing: 0.5px;
     }
 
-    /* GRID DE BLOQUES: 2 A 3 COLUMNAS */
+    /* GRID DE BLOQUES */
     .blocks-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 16px;
     }
     .sup-block {
@@ -70,34 +70,33 @@
     .kpi-box span { display: block; font-size: 0.72rem; color: var(--sub, #8e8e93); margin-bottom: 4px; }
     .kpi-box strong { font-size: 1.35rem; letter-spacing: 0.5px; font-variant-numeric: tabular-nums; }
 
-    /* TEMPORIZADOR 72H */
-    .timer-display {
-      padding: 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.55);
-      border: 1px solid #262626; text-align: center;
+    /* BLOQUE DE CÓDIGO INSTALACIÓN SCRIPT */
+    .code-box {
+      padding: 12px; border-radius: 12px; background: #000; border: 1px solid #333;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem;
+      color: #d4d4d8; overflow-x: auto; white-space: pre; line-height: 1.45;
     }
-    .timer-display strong {
-      font-size: 1.85rem; letter-spacing: 2px; font-variant-numeric: tabular-nums; display: block;
-    }
-    .timer-display small { font-size: 0.74rem; color: var(--sub, #a1a1aa); }
 
-    /* LISTA DE CAMPAÑAS POR ACTIVAR */
-    .camp-list { display: flex; flex-direction: column; gap: 10px; }
-    .camp-item {
+    /* INPUTS CONFIGURACIÓN */
+    .field-group { display: flex; flex-direction: column; gap: 6px; }
+    .field-group label { font-size: 0.74rem; color: var(--sub, #a1a1aa); font-weight: 600; }
+    .field-group input {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      background: #000; border: 1px solid #333; color: #fff; font-size: 0.82rem;
+    }
+
+    /* LISTA DE ERRORES / INCIDENTES */
+    .incident-list { display: flex; flex-direction: column; gap: 10px; }
+    .incident-item {
       padding: 12px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.55);
-      border: 1px solid #262626; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      border: 1px solid #262626; border-left: 3px solid var(--accent, #fff);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
-    .camp-item strong { display: block; font-size: 0.86rem; }
-    .camp-item small { font-size: 0.74rem; color: var(--sub, #a1a1aa); }
+    .incident-item strong { display: block; font-size: 0.85rem; }
+    .incident-item small { font-size: 0.73rem; color: var(--sub, #a1a1aa); display: block; }
     .btn-mini {
-      padding: 7px 12px; border-radius: 9px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+      padding: 7px 12px; border-radius: 9px; font-size: 0.74rem; font-weight: 700; cursor: pointer;
       white-space: nowrap;
-    }
-
-    /* PROTOCOLO DE MADURACIÓN */
-    .status-list { display: flex; flex-direction: column; gap: 8px; font-size: 0.8rem; }
-    .status-row {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.55); border: 1px solid #262626;
     }
 
     button.action {
@@ -113,7 +112,7 @@
       padding: 8px 12px; border-radius: 999px;
       background: rgba(12, 10, 18, 0.88); border: 1px solid var(--card-border, #333);
       backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
     }
     .pager-label {
       font-size: 0.7rem; font-weight: 700; letter-spacing: 1px; color: var(--sub, #a1a1aa);
@@ -124,22 +123,17 @@
       background: rgba(255, 255, 255, 0.06); color: var(--text, #fff);
       border: 1px solid var(--card-border, #333); cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center;
-      transition: all 0.2s ease;
     }
     .pager-num.active {
-      background: var(--btn-bg, #fff) !important;
-      color: var(--btn-text, #000) !important;
-      border-color: var(--btn-border, #fff) !important;
-      box-shadow: var(--btn-glow, 0 0 18px rgba(255,255,255,0.4)) !important;
+      background: #fff !important; color: #000 !important; border-color: #fff !important;
       transform: scale(1.08);
     }
 
     .toast {
       position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
       width: 90%; max-width: 390px; padding: 13px 16px; border-radius: 14px;
-      background: var(--btn-bg, #fff); color: var(--btn-text, #000);
-      font-size: 0.84rem; font-weight: 700; text-align: center; z-index: 9999;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+      background: #fff; color: #000; font-size: 0.84rem; font-weight: 700;
+      text-align: center; z-index: 9999; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
     }
     .hidden { display: none !important; }
   </style>
@@ -157,80 +151,84 @@
     <header class="topbar">
       <div class="brand">
         <span class="emblem-sm">S</span>
-        <span id="client-brand-name">S#1 CLIENTE #1</span>
+        <span id="client-brand-name">SERYX • CLIENTE #1</span>
       </div>
-      <span id="client-role-badge" class="badge">CLIENT-#01</span>
+      <span id="client-role-badge" class="badge">CLI-01</span>
     </header>
 
     <div class="blocks-grid">
-      <!-- BLOQUE 1: MÉTRICAS EN VIVO -->
+      <!-- BLOQUE 1: MÉTRICAS DE RECUPERACIÓN SERYX -->
       <section class="sup-block span-full">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <h2>Métricas de Rendimiento en Vivo</h2>
-            <p id="client-company-sub">Apex Real Estate • Licencia $50,000 USDC Activa</p>
+            <h2>Monitor de Fricción y Recuperación</h2>
+            <p id="client-company-sub">Apex Web Agency • Plan SERYX ($1,500 USD)</p>
           </div>
-          <button type="button" id="btn-randomize-metrics" class="btn-outline btn-mini">↻ Nueva Lectura</button>
+          <span id="client-plan-pill" class="badge">ACTIVO</span>
         </div>
 
         <div class="kpi-grid">
-          <div class="kpi-box"><span>Inversión Activa</span><strong id="c-spend">$0</strong></div>
-          <div class="kpi-box"><span>Alcance Total</span><strong id="c-reach">0</strong></div>
-          <div class="kpi-box"><span>Visitas Web</span><strong id="c-visits">0</strong></div>
-          <div class="kpi-box"><span>Tráfico Activo</span><strong id="c-active">0</strong></div>
-          <div class="kpi-box"><span>ROAS Estimado</span><strong id="c-roas">0.0x</strong></div>
+          <div class="kpi-box"><span>Visitas Monitoreadas</span><strong id="c-visits">0</strong></div>
+          <div class="kpi-box"><span>Errores Detectados</span><strong id="c-errors">0</strong></div>
+          <div class="kpi-box"><span>Errores Resueltos</span><strong id="c-resolved">0</strong></div>
+          <div class="kpi-box"><span>Leads Recuperados</span><strong id="c-recovered">0</strong></div>
+          <div class="kpi-box"><span>Fuga Evitada</span><strong id="c-saved">$0</strong></div>
         </div>
       </section>
 
-      <!-- BLOQUE 2: TIEMPO DE CICLO (72H) Y RADAR (4H) -->
+      <!-- BLOQUE 2: INSTALAR SERYX EN TU WEB (SOLO PEGAR SCRIPT) -->
       <section class="sup-block">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2>Ciclo de Operación (72h)</h2>
-          <span class="badge">EN CURSO</span>
+          <h2>Instalar SERYX en tu Web</h2>
+          <span class="badge">v1.0.0</span>
         </div>
-        <p>Tiempo restante para la siguiente inyección automática de borradores.</p>
+        <p>Pega este código antes de cerrar <code>&lt;/head&gt;</code> en tu web. Rastrea botones rotos, idioma, dispositivo, formularios y chatbot automáticamente.</p>
 
-        <div class="timer-display">
-          <strong id="cycle-timer">71:59:59</strong>
-          <small>Próximo radar de optimización en <b id="radar-timer">03:59:59</b></small>
-        </div>
+        <div id="install-code-box" class="code-box"></div>
+
+        <button type="button" id="btn-copy-script" class="action btn-white">Copiar Código de Instalación</button>
       </section>
 
-      <!-- BLOQUE 3: CAMPAÑAS POR ACTIVAR -->
+      <!-- BLOQUE 3: ALERTAS (SLACK WEBHOOK + CORREO + PUSH AISLADO) -->
       <section class="sup-block">
+        <h2>Alertas del Equipo (Slack / Push)</h2>
+        <p>Configura dónde recibe alertas tu equipo de soporte o desarrollo. 100% aislado por tu API Key.</p>
+
+        <div class="field-group">
+          <label for="cfg-domain">Dominio de tu Web</label>
+          <input type="text" id="cfg-domain" placeholder="https://tuagencia.com" />
+        </div>
+        <div class="field-group">
+          <label for="cfg-slack">Webhook de Slack (Opcional)</label>
+          <input type="text" id="cfg-slack" placeholder="https://hooks.slack.com/services/..." />
+        </div>
+        <div class="field-group">
+          <label for="cfg-email">Correo de Soporte</label>
+          <input type="email" id="cfg-email" placeholder="soporte@tuagencia.com" />
+        </div>
+
+        <button type="button" id="btn-save-config" class="action btn-white">Guardar Configuración</button>
+        <button type="button" id="btn-client-push" class="action btn-outline">Activar Notificaciones Push en este Dispositivo</button>
+        <p id="cfg-status" style="min-height:16px;"></p>
+      </section>
+
+      <!-- BLOQUE 4: INCIDENTES DETECTADOS Y RECUPERACIÓN DE LEADS -->
+      <section class="sup-block span-full">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2>Campañas por Activar</h2>
-          <span id="pending-count" class="badge">3 PENDIENTES</span>
+          <h2>Errores Detectados y Recuperación de Leads</h2>
+          <span id="pending-errors-badge" class="badge">0 PENDIENTES</span>
         </div>
-        <p>Borradores estructurados listos para pasar a fase de maduración.</p>
+        <p>Cuando tu equipo corrija el fallo, toca <strong>Resolver y Avisar</strong> para enviar la notificación automática al visitante que abandonó.</p>
 
-        <div class="camp-list" id="campaigns-list"></div>
+        <div class="incident-list" id="incidents-list"></div>
       </section>
 
-      <!-- BLOQUE 4: PROTOCOLO DE MADURACIÓN -->
-      <section class="sup-block">
-        <h2>Protocolo de Maduración (4–48h)</h2>
-        <p>Estado actual de la cuenta y segmentación inyectada.</p>
-
-        <div class="status-list">
-          <div class="status-row"><span>Audiencia Base</span><strong>Inyectada ✓</strong></div>
-          <div class="status-row"><span>Creación en Pausa</span><strong>Protegido ✓</strong></div>
-          <div class="status-row"><span>Radar Automático</span><strong>Cada 4 horas</strong></div>
-          <div class="status-row"><span>Notificaciones Push</span><strong>Sincronizado</strong></div>
+      <!-- BLOQUE 5: ACCESOS RÁPIDOS -->
+      <section class="sup-block span-full">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <button type="button" onclick="window.location.href='/agente.html'" class="action btn-outline">Agente en Vivo ➔</button>
+          <button type="button" id="btn-logout" class="action btn-outline">Cerrar Sesión</button>
         </div>
-      </section>
-
-      <!-- BLOQUE 5: SOPORTE PUSH Y ACCESOS -->
-      <section class="sup-block">
-        <h2>Soporte Técnico y Agente</h2>
-        <p>Reporta fallos al instante o abre el agente de voz en vivo.</p>
-
-        <button type="button" id="btn-sup-enable-push" class="action btn-outline">1. Activar Push</button>
-        <button type="button" id="btn-sup-sim-error" class="action btn-white">2. Simular Error de Botón</button>
-        <p id="sup-support-status" style="min-height:18px;"></p>
-
-        <button type="button" onclick="window.location.href='/agente.html'" class="action btn-outline">Probar Agente en Vivo ➔</button>
-        <button type="button" id="btn-logout" class="action btn-outline">Cerrar Sesión</button>
       </section>
     </div>
   </div>
@@ -245,51 +243,50 @@
   </nav>
 
   <script src="/js/biometria.js"></script>
-  <script src="/js/soporte-push.js"></script>
   <script src="/js/moods.js"></script>
   <script>
-    const sesion = SodieBiometria.obtenerSesion();
+    const API_URL = 'https://apisimulacion-3re4.onrender.com';
+    const sesion = window.SodieBiometria?.obtenerSesion?.();
     const isAdmin = new URLSearchParams(window.location.search).get('admin') === 'true' || (sesion && sesion.role === 'ADMIN');
 
     if (!isAdmin && !sesion) {
       window.location.href = '/index.html';
     }
 
-    // 4 CLIENTES INDEPENDIENTES
+    // CLIENTES SERYX (Datos base para vista Admin 1-2-3-4 o cliente conectado)
     const CLIENTS = {
       1: {
-        id: 'CLIENT-#01', company: 'Apex Real Estate', spend: 4850, reach: 74200, visits: 1640, active: 46, roas: '4.8x',
-        cycleSec: 71 * 3600 + 24 * 60 + 18, radarSec: 3 * 3600 + 40 * 60 + 10,
-        campaigns: [
-          { name: 'Campaña #01 • Tráfico Frío', budget: '$150/día', active: false },
-          { name: 'Campaña #02 • Retargeting 7D', budget: '$90/día', active: false },
-          { name: 'Campaña #03 • Cierre Directo', budget: '$210/día', active: false }
+        id: 'CLI-01', company: 'Apex Web Agency', plan: 'SERYX ($1,500)',
+        apiKey: 'srx_live_apex_01a9f8c2d4e7', domain: 'https://apexweb.co', slack: '', email: 'dev@apexweb.co',
+        visits: 1640, errors: 6, resolved: 4, recovered: 3, saved: 4200,
+        incidents: [
+          { leadId: 'LEAD-89A1', reason: 'BOTON_ERROR', detail: 'Botón "Solicitar Cotización" sin respuesta (iOS)', resolved: false },
+          { leadId: 'LEAD-89B4', reason: 'FORMULARIO_EXTENSO', detail: 'Abandonó tras tocar 5 campos en /contacto', resolved: false },
+          { leadId: 'LEAD-88C2', reason: 'DISPOSITIVO', detail: 'Desbordamiento horizontal en pantalla 375px', resolved: true }
         ]
       },
       2: {
-        id: 'CLIENT-#02', company: 'Nova SaaS B2B', spend: 3120, reach: 51800, visits: 1190, active: 31, roas: '3.9x',
-        cycleSec: 48 * 3600 + 12 * 60 + 5, radarSec: 2 * 3600 + 15 * 60 + 44,
-        campaigns: [
-          { name: 'Campaña #01 • LinkedIn Lookalike', budget: '$180/día', active: true },
-          { name: 'Campaña #02 • Demo High-Ticket', budget: '$140/día', active: false }
+        id: 'CLI-02', company: 'Nova Studio Digital', plan: 'CONSULTORÍA 24H ($450)',
+        apiKey: 'srx_live_nova_02b7e1f9a3c5', domain: 'https://novastudio.io', slack: '', email: 'ops@novastudio.io',
+        visits: 890, errors: 4, resolved: 2, recovered: 1, saved: 1500,
+        incidents: [
+          { leadId: 'LEAD-77D9', reason: 'CHATBOT', detail: 'Fricción en chatbot sin conversión', resolved: false },
+          { leadId: 'LEAD-77E1', reason: 'IDIOMA', detail: 'Navegador "en" vs Web "es"', resolved: false }
         ]
       },
       3: {
-        id: 'CLIENT-#03', company: 'Kinetix Capital', spend: 7400, reach: 128500, visits: 2980, active: 68, roas: '6.1x',
-        cycleSec: 19 * 3600 + 50 * 60 + 32, radarSec: 1 * 3600 + 5 * 60 + 12,
-        campaigns: [
-          { name: 'Campaña #01 • Escala US/UK', budget: '$320/día', active: false },
-          { name: 'Campaña #02 • Retargeting VIP', budget: '$160/día', active: false },
-          { name: 'Campaña #03 • Audiencia 1%', budget: '$250/día', active: true }
+        id: 'CLI-03', company: 'Kinetix Dev House', plan: 'SERYX ($2,750)',
+        apiKey: 'srx_live_kinetix_03c4d8a1e6', domain: 'https://kinetix.dev', slack: '', email: 'tech@kinetix.dev',
+        visits: 2980, errors: 9, resolved: 8, recovered: 6, saved: 8900,
+        incidents: [
+          { leadId: 'LEAD-66F2', reason: 'BOTON_ERROR', detail: 'Error JS en checkout Stripe', resolved: false }
         ]
       },
       4: {
-        id: 'CLIENT-#04', company: 'Vanguard Clinic', spend: 2290, reach: 38900, visits: 870, active: 22, roas: '3.4x',
-        cycleSec: 63 * 3600 + 8 * 60 + 55, radarSec: 3 * 3600 + 55 * 60 + 20,
-        campaigns: [
-          { name: 'Campaña #01 • Captación Local', budget: '$110/día', active: false },
-          { name: 'Campaña #02 • Oferta Anual', budget: '$95/día', active: false }
-        ]
+        id: 'CLI-04', company: 'Vanguard Webs', plan: 'SERYX ($1,500)',
+        apiKey: 'srx_live_vanguard_04d2a9b7f1', domain: 'https://vanguardwebs.com', slack: '', email: 'hola@vanguardwebs.com',
+        visits: 1120, errors: 3, resolved: 3, recovered: 2, saved: 2800,
+        incidents: []
       }
     };
 
@@ -299,7 +296,7 @@
       document.getElementById('admin-sticky-bar').classList.remove('hidden');
       document.getElementById('client-pager-dock').classList.remove('hidden');
       document.getElementById('btn-back-admin').addEventListener('click', () => {
-        window.location.href = '/panel.html';
+        window.location.href = '/admin.html';
       });
     }
 
@@ -308,105 +305,155 @@
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(window._cToast);
-      window._cToast = setTimeout(() => t.classList.add('hidden'), 2400);
+      window._cToast = setTimeout(() => t.classList.add('hidden'), 2600);
     }
 
-    function formatTime(sec) {
-      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      return `${h}:${m}:${s}`;
+    function buildInstallSnippet(apiKey) {
+      return `<script src="${API_URL}/seryx.js"><\/script>\n<script>\n  SeryxSDK.init({\n    apiUrl: '${API_URL}',\n    apiKey: '${apiKey}',\n    mode: 'CLIENT'\n  });\n<\/script>`;
     }
 
     function renderClient(num) {
       currentClientKey = num;
       const c = CLIENTS[num];
 
-      document.getElementById('client-brand-name').textContent = `S#1 CLIENTE #${num}`;
+      document.getElementById('client-brand-name').textContent = `SERYX • CLIENTE #${num}`;
       document.getElementById('client-role-badge').textContent = c.id;
       document.getElementById('admin-viewing-pill').textContent = `VIENDO CLIENTE #${num}`;
-      document.getElementById('client-company-sub').textContent = `${c.company} • Licencia $50,000 USDC Activa`;
+      document.getElementById('client-company-sub').textContent = `${c.company} • ${c.plan}`;
+      document.getElementById('client-plan-pill').textContent = c.plan;
 
-      document.getElementById('c-spend').textContent = `$${c.spend.toLocaleString('en-US')}`;
-      document.getElementById('c-reach').textContent = c.reach.toLocaleString('en-US');
       document.getElementById('c-visits').textContent = c.visits.toLocaleString('en-US');
-      document.getElementById('c-active').textContent = c.active;
-      document.getElementById('c-roas').textContent = c.roas;
+      document.getElementById('c-errors').textContent = c.errors;
+      document.getElementById('c-resolved').textContent = c.resolved;
+      document.getElementById('c-recovered').textContent = c.recovered;
+      document.getElementById('c-saved').textContent = `$${c.saved.toLocaleString('en-US')}`;
 
-      document.getElementById('cycle-timer').textContent = formatTime(c.cycleSec);
-      document.getElementById('radar-timer').textContent = formatTime(c.radarSec);
+      document.getElementById('install-code-box').textContent = buildInstallSnippet(c.apiKey);
+      document.getElementById('cfg-domain').value = c.domain;
+      document.getElementById('cfg-slack').value = c.slack;
+      document.getElementById('cfg-email').value = c.email;
 
-      // Renderiza campañas del cliente seleccionado
-      const listEl = document.getElementById('campaigns-list');
-      listEl.innerHTML = c.campaigns.map((camp, idx) => `
-        <div class="camp-item">
+      const pending = c.incidents.filter((i) => !i.resolved).length;
+      document.getElementById('pending-errors-badge').textContent = `${pending} PENDIENTE${pending === 1 ? '' : 'S'}`;
+
+      const listEl = document.getElementById('incidents-list');
+      listEl.innerHTML = c.incidents.length ? c.incidents.map((inc, idx) => `
+        <div class="incident-item">
           <div>
-            <strong>${camp.name}</strong>
-            <small>Presupuesto: ${camp.budget} • ${camp.active ? 'En maduración' : 'Borrador'}</small>
+            <strong>${inc.leadId} • ${inc.reason}</strong>
+            <small>${inc.detail}</small>
           </div>
-          <button type="button" class="${camp.active ? 'btn-outline' : 'btn-white'} btn-mini btn-activate-camp" data-idx="${idx}" ${camp.active ? 'disabled' : ''}>
-            ${camp.active ? 'ACTIVA ✓' : 'Activar'}
+          <button type="button" class="${inc.resolved ? 'btn-outline' : 'btn-white'} btn-mini btn-resolve-inc" data-idx="${idx}" ${inc.resolved ? 'disabled' : ''}>
+            ${inc.resolved ? 'Resuelto ✓' : 'Resolver y Avisar'}
           </button>
         </div>
-      `).join('');
+      `).join('') : '<div style="text-align:center; padding:14px; color:#71717a; font-size:0.8rem;">Sin errores pendientes en tu web.</div>';
 
-      const pending = c.campaigns.filter(x => !x.active).length;
-      document.getElementById('pending-count').textContent = pending === 0 ? 'TODAS ACTIVAS' : `${pending} PENDIENTE${pending > 1 ? 'S' : ''}`;
-
-      listEl.querySelectorAll('.btn-activate-camp').forEach((btn) => {
-        btn.addEventListener('click', () => {
+      listEl.querySelectorAll('.btn-resolve-inc').forEach((btn) => {
+        btn.addEventListener('click', async () => {
           const idx = Number(btn.dataset.idx);
-          c.campaigns[idx].active = true;
+          const inc = c.incidents[idx];
+          btn.disabled = true;
+          btn.textContent = 'Enviando...';
+
+          try {
+            await fetch(`${API_URL}/api/tracker/resolve-lead`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-api-key': c.apiKey },
+              body: JSON.stringify({ leadId: inc.leadId })
+            });
+          } catch {}
+
+          inc.resolved = true;
+          c.resolved++;
+          c.recovered++;
           renderClient(currentClientKey);
-          mostrarToast(`Campaña activada para ${c.id}`);
+          mostrarToast(`✓ Resuelto y alerta enviada a ${inc.leadId}`);
         });
       });
 
-      // Actualiza estado activo en el dock 1-2-3-4
       document.querySelectorAll('.pager-num').forEach((b) => {
         b.classList.toggle('active', Number(b.dataset.client) === num);
       });
     }
 
-    // Cambio de cliente al tocar 1, 2, 3 o 4 abajo
+    // Copiar código de instalación
+    document.getElementById('btn-copy-script').addEventListener('click', (e) => {
+      const code = document.getElementById('install-code-box').textContent;
+      navigator.clipboard?.writeText(code);
+      e.target.textContent = '✓ Código Copiado';
+      setTimeout(() => { e.target.textContent = 'Copiar Código de Instalación'; }, 1600);
+    });
+
+    // Guardar Slack / Dominio / Correo en Backend
+    document.getElementById('btn-save-config').addEventListener('click', async () => {
+      const c = CLIENTS[currentClientKey];
+      c.domain = document.getElementById('cfg-domain').value.trim();
+      c.slack = document.getElementById('cfg-slack').value.trim();
+      c.email = document.getElementById('cfg-email').value.trim();
+
+      const st = document.getElementById('cfg-status');
+      st.textContent = '⏳ Guardando...';
+      try {
+        const res = await fetch(`${API_URL}/api/client/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': c.apiKey },
+          body: JSON.stringify({ allowedDomain: c.domain, slackWebhook: c.slack, supportEmail: c.email })
+        });
+        const data = await res.json();
+        st.textContent = data.ok ? '✅ Configuración guardada en Render.' : '⚠️ Guardado local (API Key de demo).';
+      } catch {
+        st.textContent = '⚠️ Guardado local (sin conexión a Render).';
+      }
+    });
+
+    // Activar Push aislado para este cliente
+    document.getElementById('btn-client-push').addEventListener('click', async () => {
+      const c = CLIENTS[currentClientKey];
+      const st = document.getElementById('cfg-status');
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+          st.textContent = '❌ Navegador sin soporte Push.';
+          return;
+        }
+        if ((await Notification.requestPermission()) !== 'granted') {
+          st.textContent = '❌ Permiso denegado.';
+          return;
+        }
+        const reg = await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.ready;
+        const { publicKey } = await (await fetch(`${API_URL}/api/push/public-key`)).json();
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const raw = window.atob((publicKey + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        const keyArr = Uint8Array.from([...raw].map((ch) => ch.charCodeAt(0)));
+
+        const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyArr });
+        await fetch(`${API_URL}/api/push/subscribe`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: 'CLIENT', apiKey: c.apiKey, subscription })
+        });
+        st.textContent = `✅ Push activo y aislado para ${c.id}.`;
+      } catch (err) {
+        st.textContent = `❌ Error Push: ${err.message}`;
+      }
+    });
+
+    // Dock 1-2-3-4
     document.querySelectorAll('.pager-num').forEach((btn) => {
       btn.addEventListener('click', () => {
         const num = Number(btn.dataset.client);
         renderClient(num);
-        mostrarToast(`Cambiado a Cliente #${num} (${CLIENTS[num].company})`);
+        mostrarToast(`Viendo ${CLIENTS[num].company}`);
       });
     });
-
-    // Nueva lectura aleatoria para el cliente actual
-    document.getElementById('btn-randomize-metrics').addEventListener('click', () => {
-      const c = CLIENTS[currentClientKey];
-      c.spend = Math.floor(Math.random() * 6800) + 1200;
-      c.reach = Math.floor(Math.random() * 95000) + 18000;
-      c.visits = Math.floor(c.reach * (0.018 + Math.random() * 0.02));
-      c.active = Math.floor(Math.random() * 65) + 12;
-      c.roas = `${(2.4 + Math.random() * 3.8).toFixed(1)}x`;
-      renderClient(currentClientKey);
-      mostrarToast(`Métricas actualizadas para ${c.id}`);
-    });
-
-    // Temporizador en vivo para los 4 clientes
-    setInterval(() => {
-      Object.values(CLIENTS).forEach((c) => {
-        if (c.cycleSec > 0) c.cycleSec--;
-        if (c.radarSec > 0) c.radarSec--;
-        else c.radarSec = 4 * 3600;
-      });
-      const activeC = CLIENTS[currentClientKey];
-      document.getElementById('cycle-timer').textContent = formatTime(activeC.cycleSec);
-      document.getElementById('radar-timer').textContent = formatTime(activeC.radarSec);
-    }, 1000);
-
-    renderClient(1);
 
     document.getElementById('btn-logout').addEventListener('click', () => {
-      SodieBiometria.cerrarSesion();
+      window.SodieBiometria?.cerrarSesion?.();
       window.location.href = '/index.html';
     });
+
+    renderClient(1);
   </script>
 </body>
 </html>
