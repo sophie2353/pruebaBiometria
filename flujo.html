@@ -161,6 +161,10 @@
           <div><strong>Auditoría 24h (Consultoría)</strong><small>Reporte de fallos + 100% acreditable</small></div>
           <span class="price">$450</span>
         </button>
+          <button type="button" class="plan-opt hidden" id="opt-restante" data-plan="SERYX_RESTANTE">
+          <div><strong>SERYX • Saldo Restante</strong><small>Crédito de $450 ya aplicado (Cupos 1–2)</small></div>
+          <span class="price">$1,050</span>
+        </button>
         <button type="button" class="plan-opt" data-plan="SERYX_1500">
           <div><strong>SERYX • Cupos 1–2</strong><small>API + Slack/Push + Recuperación leads</small></div>
           <span class="price">$1,500</span>
@@ -255,12 +259,39 @@
     }
     videoEl.load();
 
-    const PLANS = {
-      CONSULTORIA_450: { amount: 450, label: 'PAGAR $450 USD CON KUNFUPAY ➔' },
+        const PLANS = {
+      CONSULTORIA_450: { amount: 450,  label: 'PAGAR $450 USD CON KUNFUPAY ➔' },
+      SERYX_RESTANTE:  { amount: 1050, label: 'PAGAR RESTANTE ($1,050) CON KUNFUPAY ➔' },
       SERYX_1500:      { amount: 1500, label: 'PAGAR $1,500 USD CON KUNFUPAY ➔' },
       SERYX_2750:      { amount: 2750, label: 'PAGAR $2,750 USD CON KUNFUPAY ➔' }
     };
-    let activePlan = 'CONSULTORIA_450';
+
+    const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
+    const urlPlan = params.get('plan');
+
+    if (yaPago450 || urlPlan === 'SERYX_RESTANTE') {
+      document.getElementById('opt-restante')?.classList.remove('hidden');
+    }
+
+    let activePlan = PLANS[urlPlan] ? urlPlan : (yaPago450 ? 'SERYX_RESTANTE' : 'CONSULTORIA_450');
+
+    function seleccionarPlan(planKey) {
+      if (!PLANS[planKey]) return;
+      activePlan = planKey;
+      document.querySelectorAll('.plan-opt').forEach((b) => {
+        b.classList.toggle('active', b.dataset.plan === planKey);
+      });
+      document.getElementById('btn-pay-kunfu').textContent = PLANS[planKey].label;
+    }
+
+    seleccionarPlan(activePlan);
+
+    // Si viene desde Calculadora o Agente con un plan elegido, baja directo al bloque de pago
+    if (urlPlan) {
+      setTimeout(() => {
+        document.getElementById('step-payment')?.scrollIntoView({ behavior: 'smooth' });
+      }, 900);
+    }
 
     function mostrarToast(msg) {
       const t = document.getElementById('toast');
@@ -270,12 +301,7 @@
     }
 
     document.querySelectorAll('.plan-opt').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.plan-opt').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        activePlan = btn.dataset.plan;
-        document.getElementById('btn-pay-kunfu').textContent = PLANS[activePlan].label;
-      });
+      btn.addEventListener('click', () => seleccionarPlan(btn.dataset.plan));
     });
 
     // CONEXIÓN CON TU BACKEND -> KUNFUPAY CHECKOUT
