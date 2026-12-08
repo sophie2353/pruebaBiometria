@@ -3,7 +3,8 @@
   const ROLE = document.body.dataset.role || 'ADMIN'; // 'ADMIN' | 'SUPERVISOR'
 
   // 1. VALIDACIÓN BIOMÉTRICA
-  const sesion = window.SodieBiometria?.obtenerSesion?.();
+  const bio = typeof SodieBiometria !== 'undefined' ? SodieBiometria : window.SodieBiometria;
+  const sesion = bio?.obtenerSesion?.();
   const isAdminParam = new URLSearchParams(window.location.search).get('admin') === 'true';
   if (!sesion || (ROLE === 'ADMIN' && sesion.role !== 'ADMIN') || (ROLE === 'SUPERVISOR' && !['SUPERVISOR', 'ADMIN'].includes(sesion.role))) {
     window.location.href = '/index.html';
@@ -27,6 +28,25 @@
     t.classList.remove('hidden');
     clearTimeout(window._tTimer);
     window._tTimer = setTimeout(() => t.classList.add('hidden'), 3000);
+  }
+
+  // Clave Staff guardada solo en el dispositivo (nunca en GitHub/Vercel)
+  async function staffFetch(url, options = {}) {
+    let key = localStorage.getItem('seryx_staff_key') || '';
+    if (!key) {
+      key = prompt('🔐 Clave de Acceso Staff (solo se pide una vez en este dispositivo):') || '';
+      if (key.trim()) localStorage.setItem('seryx_staff_key', key.trim());
+    }
+    const headers = { ...(options.headers || {}), 'x-staff-key': key.trim() };
+    const res = await fetch(url, { ...options, headers });
+
+    if (res.status === 401) {
+      localStorage.removeItem('seryx_staff_key');
+      mostrarToast('❌ Clave Staff incorrecta. Recarga e ingrésala de nuevo.');
+    } else if (res.status === 503) {
+      mostrarToast('⚠️ Falta configurar STAFF_API_SECRET en Render.');
+    }
+    return res;
   }
 
   // 2. NAVEGACIÓN DE PESTAÑAS (Barra flotante / derecha)
@@ -68,7 +88,7 @@
 
   window.marcarPositivo = async (leadId) => {
     try {
-      const res = await fetch(`${API_URL}/api/outreach/positive`, {
+      const res = await staffFetch(`${API_URL}/api/outreach/positive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId })
@@ -77,6 +97,8 @@
       if (data.ok) {
         mostrarToast(`✅ Link enviado a ${leadId} y seguimiento activo`);
         cargarLeads();
+      } else {
+        mostrarToast(`❌ ${data.error || 'No se pudo actualizar el lead'}`);
       }
     } catch {
       mostrarToast('❌ Error conectando con Render');
@@ -85,13 +107,16 @@
 
   window.descartarLead = async (leadId) => {
     try {
-      await fetch(`${API_URL}/api/outreach/discard`, {
+      const res = await staffFetch(`${API_URL}/api/outreach/discard`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leadId })
       });
-      mostrarToast(`${leadId} movido a Rechazos`);
-      cargarLeads();
+      const data = await res.json();
+      if (data.ok) {
+        mostrarToast(`${leadId} movido a Rechazos`);
+        cargarLeads();
+      }
     } catch {
       mostrarToast('❌ Error descartando lead');
     }
@@ -108,7 +133,7 @@
   // 5. CARGAR LEADS DESDE RENDER (AISLADO POR ROLE)
   async function cargarLeads() {
     try {
-      const res = await fetch(`${API_URL}/api/outreach/leads?owner=${ROLE}`);
+      const res = await staffFetch(`${API_URL}/api/outreach/leads?owner=${ROLE}`);
       const data = await res.json();
       if (!data.ok) return;
 
@@ -231,13 +256,13 @@
         applicationServerKey: urlBase64ToUint8Array(publicKey)
       });
 
-      const res = await fetch(`${API_URL}/api/push/subscribe`, {
+      const res = await staffFetch(`${API_URL}/api/push/subscribe`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: ROLE, subscription })
       });
       const data = await res.json();
-      st.textContent = data.ok ? `✅ Push activo para ${ROLE}.` : '❌ Error guardando suscripción.';
+      st.textContent = data.ok ? `✅ Push activo para ${ROLE}.` : `❌ ${data.error || 'Error guardando suscripción.'}`;
     } catch (err) {
       st.textContent = `❌ Error: ${err.message}`;
     }
@@ -248,9 +273,9 @@
     const st = document.getElementById('push-status');
     st.textContent = '⏳ Disparando test: Push a Admin ahora y a Supervisor en 10s...';
     try {
-      const res = await fetch(`${API_URL}/api/test/full-flow`, { method: 'POST' });
+      const res = await staffFetch(`${API_URL}/api/test/full-flow`, { method: 'POST' });
       const data = await res.json();
-      st.textContent = data.ok ? '✅ Test disparado. Bloquea las pantallas y revisa.' : '❌ Error en test.';
+      st.textContent = data.ok ? '✅ Test disparado. Bloquea las pantallas y revisa.' : `❌ ${data.error || 'Error en test.'}`;
     } catch {
       st.textContent = '❌ Error conectando con Render.';
     }
@@ -279,7 +304,7 @@
           type: (r.type || r.Tipo || 'CONSULTORIA').toUpperCase()
         }));
 
-        const res = await fetch(`${API_URL}/api/outreach/upload`, {
+        const res = await staffFetch(`${API_URL}/api/outreach/upload`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contacts })
@@ -302,7 +327,7 @@
     const plan = document.getElementById('new-client-plan')?.value || 'SERYX_1500';
     const out = document.getElementById('new-apikey-result');
     try {
-      const res = await fetch(`${API_URL}/api/admin/create-client`, {
+      const res = await staffFetch(`${API_URL}/api/admin/create-client`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, plan })
@@ -312,6 +337,8 @@
         out.classList.remove('hidden');
         out.innerHTML = `<strong>${data.clientId} (${data.plan})</strong><small style="word-break:break-all;">${data.apiKey}</small>`;
         mostrarToast(`✅ API Key generada: ${data.clientId}`);
+      } else {
+        mostrarToast(`❌ ${data.error || 'Error generando API Key'}`);
       }
     } catch {
       mostrarToast('❌ Error generando API Key');
@@ -320,7 +347,7 @@
 
   // 10. CERRAR SESIÓN
   document.getElementById('btn-logout')?.addEventListener('click', () => {
-    window.SodieBiometria?.cerrarSesion?.();
+    bio?.cerrarSesion?.();
     window.location.href = '/index.html';
   });
 
