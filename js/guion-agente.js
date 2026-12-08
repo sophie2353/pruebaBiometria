@@ -1,117 +1,98 @@
 /**
- * S#1 - Base de Guiones del Agente (Entrada, Intermedio y Cierre Agresivo)
- * Puedes agregar hasta 400+ bloques aquí sin tocar agente.js
+ * SERYX - Guion Inteligente Multi-Pregunta y Cierre Operativo (js/guion-agente.js)
  */
-window.GUION_AGENTE = {
-  // Palabras de relleno que el motor ignora si el cliente dice "hola quisiera saber sobre..."
-  RELLENO: [
-    'hola', 'buenas', 'buenos', 'dias', 'tardes', 'noches', 'quisiera', 'quiero',
-    'saber', 'sobre', 'acerca', 'dime', 'puedes', 'decir', 'como', 'funciona',
-    'el', 'la', 'los', 'las', 'un', 'una', 'de', 'del', 'que', 'es', 'por', 'favor'
-  ],
-
-  OPCIONES_INICIALES: [
-    { label: '¿Cuál es el precio?', intent: 'precio_base' },
-    { label: 'Seguridad de mi cuenta', intent: 'seguridad_meta' },
-    { label: '¿Cuánto tarda activar?', intent: 'tiempo_despliegue' },
-    { label: 'Respaldo y contrato', intent: 'contrato_legal' }
-  ],
-
-  // Cierre agresivo automático que se inyecta tras 2+ preguntas técnicas
-  CIERRE_AGRESIVO_AUTO: 'Ya validaste lo técnico y solo quedan 2 cupos activos este mes. ¿Bloqueamos tu acceso ahora mismo o lo dejamos pasar?',
-
-  BLOQUES: {
-    // ================= FASE: ENTRADA =================
-    saludo_puro: {
-      fase: 'entrada',
-      keywords: ['hola', 'buenas', 'que tal', 'hey', 'saludos'],
-      answer: 'Bienvenido a S#1. Estás hablando directo con el módulo técnico de activación.',
-      closing: 'Para no hacerte perder tiempo: ¿quieres validar precio, seguridad de cuenta o tiempos de despliegue?',
-      options: [
-        { label: 'Precio y cupos', intent: 'precio_base' },
-        { label: 'Seguridad de cuenta', intent: 'seguridad_meta' },
-        { label: 'Activar cupo ➔', intent: 'cierre_directo', cta: true }
-      ]
+window.SERYX_BRAIN = (() => {
+  const INTENTS = [
+    {
+      id: 'perdidas',
+      keywords: ['calcul', 'perdid', 'pierd', 'dinero', 'fuga', 'numero', 'dato', 'resultado', 'cuanto pierdo', 'video'],
+      showReplay: true,
+      reply: (d) => d
+        ? `Con ${d.monthlyVisits.toLocaleString()} visitas al mes y un ticket de $${d.avgTicket.toLocaleString()}, los errores en botones, formularios y móvil en ${d.website} te están haciendo perder cerca de $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).`
+        : 'Cuando un botón falla o un formulario corta a un visitante al 70% del recorrido, pierdes entre un 10% y 20% de tus ventas mensuales sin enterarte.'
     },
-
-    // ================= FASE: INTERMEDIO =================
-    precio_base: {
-      fase: 'intermedio',
-      keywords: ['precio', 'cuesta', 'costo', 'valor', '50000', '50k', 'usdc', 'inversion', 'pagar'],
-      answer: 'La licencia anual corporativa es de $50,000 USDC en un solo pago. Sin mensualidades ni comisiones sobre tus ventas.',
-      closing: '¿Tu empresa ya factura en alto volumen o estás estructurando una oferta nueva?',
-      options: [
-        { label: 'Ya facturamos alto', intent: 'cierre_volumen' },
-        { label: 'Ver contrato legal', intent: 'contrato_legal' },
-        { label: 'Reservar cupo ahora ➔', intent: 'cierre_directo', cta: true }
-      ]
+    {
+      id: 'precio',
+      keywords: ['precio', 'cuesta', 'valor', 'pagar', 'restante', 'diferencia', '450', '1500', '2750', 'cupo', 'costo'],
+      reply: (d) => {
+        const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
+        if (yaPago450) {
+          return 'Como ya cubriste los $450 de la auditoría, ese monto se acredita al 100%: solo pagas el restante de $1,050 USD para activar tu licencia completa de SERYX (cupos 1–2) y frenar esa fuga hoy mismo.';
+        }
+        return 'La auditoría de 24 horas cuesta $450 USD y es 100% acreditable si activas SERYX en los próximos 7 días: la licencia completa es de $1,500 USD para los primeros 2 cupos (solo $1,050 restantes) y $2,750 USD del cupo 3 al 10.';
+      }
     },
-
-    seguridad_meta: {
-      fase: 'intermedio',
-      keywords: ['meta', 'facebook', 'cuenta', 'seguridad', 'ban', 'bloqueo', 'acceso', 'control'],
-      answer: 'Mantienes el 100% del control de tu cuenta publicitaria y tus fondos. El sistema inyecta borradores cada 72 horas sin accesos invasivos.',
-      closing: '¿Revisamos el contrato digital o pasamos directo a activar tu licencia?',
-      options: [
-        { label: 'Ver contrato digital', intent: 'contrato_legal' },
-        { label: 'Tiempos de despliegue', intent: 'tiempo_despliegue' },
-        { label: 'Activar ahora ➔', intent: 'cierre_directo', cta: true }
-      ]
+    {
+      id: 'instalacion',
+      keywords: ['instal', 'api', 'script', 'codigo', 'integr', 'tarda', 'tiempo', 'como se pone', 'web'],
+      reply: () => 'La instalación toma menos de 5 minutos: te entregamos tu API Key única y un solo script ligero que pegas en tu web. No ralentiza la página y empieza a rastrear botones, idioma, formularios y dispositivos al instante.'
     },
-
-    tiempo_despliegue: {
-      fase: 'intermedio',
-      keywords: ['tiempo', 'tarda', 'rapido', 'dias', 'horas', 'implementacion', 'cuando', 'arranca'],
-      answer: 'El alta biométrica, firma digital e inyección inicial toman menos de 10 minutos. El radar opera cada 4 horas y los ciclos cada 72 horas.',
-      closing: '¿Tienes tu wallet lista para activar hoy mismo?',
-      options: [
-        { label: 'Ver precio y cupos', intent: 'precio_base' },
-        { label: 'Sí, activar ahora ➔', intent: 'cierre_directo', cta: true }
-      ]
+    {
+      id: 'alertas_recuperacion',
+      keywords: ['avisa', 'notif', 'slack', 'push', 'correo', 'email', 'recuper', 'funciona', 'error', 'boton'],
+      reply: () => 'Cuando un visitante avanza al 70% u 80% y sale por un fallo, SERYX alerta al instante a tu equipo por Slack, Push o correo indicando exactamente qué ocurrió. Apenas lo corrigen, se dispara el aviso de recuperación al cliente ("ya lo solucionamos, vuelve aquí") por Push de SERYX o desde tu propio soporte.'
     },
-
-    contrato_legal: {
-      fase: 'intermedio',
-      keywords: ['contrato', 'legal', 'garantia', 'terminos', 'factura', 'respaldo', 'seguro'],
-      answer: 'Todo queda blindado con contrato digital instantáneo: registra tu ID único, wallet, IP y marca de tiempo antes de abrir tu panel.',
-      closing: '¿Te queda alguna objeción real o cerramos tu cupo de una vez?',
-      options: [
-        { label: 'Ver seguridad de cuenta', intent: 'seguridad_meta' },
-        { label: 'Cerrar cupo ahora ➔', intent: 'cierre_directo', cta: true }
-      ]
+    {
+      id: 'equipo_estres',
+      keywords: ['equipo', 'personal', 'contratar', 'soporte', 'empleado', 'estres', 'manual', 'nosotros'],
+      reply: (d) => d
+        ? `Para revisar manualmente cada abandono y fallo en ${d.website} tendrías que contratar al menos ${d.extraStaffNeeded} persona(s) extra (unos $${d.manualStaffMonthlyCost.toLocaleString()}/mes en nómina). Si en cambio se lo cargas a tu equipo actual de ${d.teamSize} persona(s), trabajan saturados y estresados: baja la calidad, bajan los resultados y pierdes todavía más clientes.`
+        : 'Vigilar fallos y recuperar visitantes manualmente te obliga a contratar personal extra cada mes, o a sobrecargar a tu equipo actual. Un equipo estresado trabaja peor, entrega menos resultados y hace que se escapen más clientes.'
     },
-
-    // ================= FASE: CIERRE AGRESIVO =================
-    cierre_volumen: {
-      fase: 'cierre',
-      keywords: ['facturamos', 'escalar', 'roas', 'agencia', 'ventas', 'alto', 'volumen'],
-      answer: 'Entonces sabes exactamente cuánto dinero se quema probando campañas manuales. Un solo ajuste del primer ciclo de 72 horas paga la licencia anual completa.',
-      closing: 'No hay motivo para esperar al mes que viene. ¿Activamos tu cupo ahora?',
-      options: [
-        { label: 'Bloquear mi cupo ➔', intent: 'cierre_directo', cta: true },
-        { label: 'Ver contrato primero', intent: 'contrato_legal' }
-      ]
-    },
-
-    cierre_directo: {
-      fase: 'cierre',
-      keywords: ['comprar', 'reservar', 'activar', 'listo', 'empezar', 'cupo', 'wallet', 'pagar ya'],
-      answer: 'Perfecto. Te llevo directo a la pasarela para elegir tu wallet, generar tu ID y firmar el contrato.',
-      closing: 'Abriendo terminal de activación...',
-      redirect: '/flujo.html',
-      options: []
-    },
-
-    fallback: {
-      fase: 'intermedio',
-      keywords: [],
-      answer: 'Entendido. Para ir al grano: S#1 opera bajo licencia anual cerrada, control total de tu cuenta y despliegue en 10 minutos.',
-      closing: '¿Qué punto quieres validar para tomar la decisión hoy?',
-      options: [
-        { label: 'Precio y cupos', intent: 'precio_base' },
-        { label: 'Seguridad y Meta', intent: 'seguridad_meta' },
-        { label: 'Activar cupo ➔', intent: 'cierre_directo', cta: true }
-      ]
+    {
+      id: 'seguridad',
+      keywords: ['segur', 'dato', 'privac', 'aislad', 'cliente', 'compart', 'contrato', 'respaldo'],
+      reply: () => 'Cada empresa opera 100% aislada con su propia API Key y Client ID. Tus alertas, errores y notificaciones de recuperación jamás se cruzan con otros clientes, y el pago se procesa directamente por KunfuPay según tu país.'
     }
+  ];
+
+  // Cierre dinámico obligatorio cuando ya hay contexto o múltiples preguntas
+  function construirCierre(d, yaIncluyoEquipo) {
+    const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
+    const restanteTxt = yaPago450 ? 'solo el restante ($1,050 USD)' : 'tu acceso a SERYX ($1,500 acreditando tus $450)';
+
+    if (d) {
+      const bloqueEquipo = yaIncluyoEquipo
+        ? ''
+        : ` Mantener esto manual te obliga a contratar ${d.extraStaffNeeded} persona(s) extra o sobrecargar a tu equipo actual de ${d.teamSize}: más estrés significa menor rendimiento, peores resultados y menos clientes.`;
+      return `En números fríos: estás dejando ir $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).${bloqueEquipo} Con ${d.breakEvenClients} cliente(s) recuperado(s), SERYX ya se pagó solo. ¿Pasamos a pagar ${restanteTxt} e instalamos tu API ahora?`;
+    }
+
+    return `Cada semana sin alertas en tiempo real son clientes perdidos y más estrés para tu equipo, lo que termina en menor rendimiento y menos ventas. ¿Pasamos a activar ${restanteTxt} ahora?`;
   }
-};
+
+  function responder(textoUsuario, calcData, consultaCount) {
+    const q = (textoUsuario || '').toLowerCase();
+    const matches = INTENTS.filter((intent) => intent.keywords.some((k) => q.includes(k)));
+
+    // Si hizo 1, 2 o 3 preguntas juntas en el mismo mensaje, responde TODAS sin omitir ninguna
+    if (matches.length > 0) {
+      const conectores = ['', ' Además, ', ' Y sobre lo otro: ', ' Por último, '];
+      const partes = matches.slice(0, 4).map((m, idx) => `${conectores[idx] || ' '}${m.reply(calcData)}`);
+      const showReplay = matches.some((m) => m.showReplay);
+      const yaIncluyoEquipo = matches.some((m) => m.id === 'equipo_estres');
+
+      const debeCerrar = matches.length >= 2 || consultaCount >= 2 || Boolean(calcData);
+      const closing = debeCerrar ? construirCierre(calcData, yaIncluyoEquipo) : '¿Tienes otra duda técnica o activamos tu API ahora?';
+
+      return {
+        answer: partes.join(' ').trim(),
+        closing,
+        showReplay,
+        cta: debeCerrar
+      };
+    }
+
+    // Fallback inteligente si no matchea palabra exacta
+    return {
+      answer: calcData
+        ? `Ya tengo tus datos de ${calcData.website}: estás perdiendo $${calcData.monthlyLoss.toLocaleString()}/mes ($${calcData.annualLoss.toLocaleString()}/año). SERYX detecta cada error en botones o formularios, avisa a tu equipo al instante y recupera al cliente automáticamente.`
+        : 'SERYX detecta en tiempo real por qué abandonan tu web (botones, formularios, idioma o dispositivo), avisa a tu equipo y recupera al visitante apenas se corrige.',
+      closing: construirCierre(calcData, false),
+      showReplay: Boolean(calcData),
+      cta: consultaCount >= 2 || Boolean(calcData)
+    };
+  }
+
+  return { responder };
+})();
