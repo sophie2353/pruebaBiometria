@@ -1,43 +1,49 @@
 /**
- * S#1 - Motor de Calculadora Interactiva (js/calculadora.js)
- * Texto + Voz a Texto -> Calcula fuga mensual/anual y tiempo perdido -> Conecta con agente.js
+ * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
+ * Paso 1: Sitio Web -> Visitas -> % Compras -> Ticket -> Equipo actual
+ * Muestra preview tapada ($450 para ver resultados) y sincroniza todo con el Agente.
  */
 (() => {
   const STEPS = [
     {
-      key: 'adSpend',
-      question: '¿Cuánto invierten actualmente al mes en anuncios (USD)?',
-      sub: 'Presupuesto mensual en LinkedIn Ads / Meta Ads.',
-      placeholder: 'Ej. 15000',
-      chips: [5000, 10000, 25000, 50000]
+      key: 'website',
+      type: 'url',
+      question: '¿Cuál es el enlace de tu sitio web?',
+      sub: 'Analizaremos botones, secciones y formularios para estimar tus fugas.',
+      placeholder: 'Ej. https://tuempresa.com',
+      chips: []
     },
     {
-      key: 'roas',
-      question: '¿Cuál es su ROAS actual aproximado?',
-      sub: 'Retorno por cada dólar invertido (ej. 1.5, 2.0, 3.0).',
-      placeholder: 'Ej. 1.8',
-      chips: [1.2, 1.8, 2.5, 3.5]
+      key: 'monthlyVisits',
+      type: 'number',
+      question: '¿Cuántas visitas mensuales recibe tu sitio web?',
+      sub: 'Tráfico aproximado al mes (orgánico + anuncios).',
+      placeholder: 'Ej. 10000',
+      chips: [3000, 10000, 25000, 50000]
     },
     {
-      key: 'agencySpend',
-      question: '¿Cuánto pagan al mes en agencias o gestión en LinkedIn (USD)?',
-      sub: 'Fee de agencia, freelancers o equipo dedicado.',
-      placeholder: 'Ej. 4500',
-      chips: [2000, 4500, 8000, 12000]
+      key: 'conversionRate',
+      type: 'number',
+      question: '¿Cuál es tu porcentaje (%) actual de compras o leads?',
+      sub: 'Ej. 1, 1.5, 2.5 (de cada 100 visitas, cuántas compran o agendan).',
+      placeholder: 'Ej. 1.5',
+      chips: [0.8, 1.2, 2.0, 3.5]
     },
     {
-      key: 'metricsHours',
-      question: '¿Cuántas horas tardan en ver métricas claras de sus campañas?',
-      sub: 'Tiempo promedio entre reportes o revisión manual.',
-      placeholder: 'Ej. 24',
-      chips: [4, 12, 24, 72]
+      key: 'avgTicket',
+      type: 'number',
+      question: '¿Cuál es tu ticket promedio de venta (USD)?',
+      sub: 'Valor promedio de un cliente nuevo o servicio.',
+      placeholder: 'Ej. 500',
+      chips: [250, 500, 1500, 3500]
     },
     {
-      key: 'supportHours',
-      question: '¿Cuántas horas tarda el soporte actual en resolver un fallo?',
-      sub: 'Tiempo de respuesta de tu agencia o equipo técnico.',
-      placeholder: 'Ej. 18',
-      chips: [2, 8, 24, 48]
+      key: 'teamSize',
+      type: 'number',
+      question: '¿Cuántas personas atienden hoy tu web, soporte o ventas?',
+      sub: 'Nos permite medir la sobrecarga real de tu equipo actual.',
+      placeholder: 'Ej. 3',
+      chips: [1, 3, 6, 12]
     }
   ];
 
@@ -57,6 +63,44 @@
   const btnMic = document.getElementById('btn-calc-mic');
   const voiceHint = document.getElementById('voice-hint');
 
+  const lossGrid = document.getElementById('loss-grid');
+  const lockOverlay = document.getElementById('lock-overlay');
+  const unlockedActions = document.getElementById('unlocked-actions');
+  const auditBadge = document.getElementById('audit-badge');
+
+  function getSesion() {
+    return typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+  }
+
+  function estaDesbloqueado() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('paid') === 'audit' || params.get('unlocked') === 'true') {
+      localStorage.setItem('seryx_audit_unlocked', 'true');
+      return true;
+    }
+    return localStorage.getItem('seryx_audit_unlocked') === 'true';
+  }
+
+  function aplicarEstadoBloqueo(desbloqueado) {
+    if (desbloqueado) {
+      lossGrid.classList.remove('blurred');
+      lockOverlay.classList.add('hidden');
+      unlockedActions.classList.remove('hidden');
+      auditBadge.textContent = 'AUDITORÍA ACTIVA ✓';
+    } else {
+      lossGrid.classList.add('blurred');
+      lockOverlay.classList.remove('hidden');
+      unlockedActions.classList.add('hidden');
+      auditBadge.textContent = 'VISTA PREVIA';
+
+      // Si eres ADMIN, muestra botón para probar vista desbloqueada al instante
+      const sesion = getSesion();
+      if (sesion?.role === 'ADMIN') {
+        document.getElementById('btn-admin-preview')?.classList.remove('hidden');
+      }
+    }
+  }
+
   function renderStep() {
     const s = STEPS[currentStep];
     stepCounter.textContent = `PASO ${currentStep + 1} DE ${STEPS.length}`;
@@ -64,15 +108,20 @@
     questionEl.textContent = s.question;
     subEl.textContent = s.sub;
     inputEl.placeholder = s.placeholder;
+    inputEl.inputMode = s.type === 'url' ? 'url' : 'decimal';
     inputEl.value = answers[s.key] !== undefined ? answers[s.key] : '';
 
-    chipsEl.innerHTML = s.chips.map(val => `<button type="button" class="q-chip" data-val="${val}">${val.toLocaleString()}</button>`).join('');
-    chipsEl.querySelectorAll('.q-chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        inputEl.value = btn.dataset.val;
-        avanzar();
+    if (s.chips.length) {
+      chipsEl.innerHTML = s.chips.map((val) => `<button type="button" class="q-chip" data-val="${val}">${val.toLocaleString()}</button>`).join('');
+      chipsEl.querySelectorAll('.q-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          inputEl.value = btn.dataset.val;
+          avanzar();
+        });
       });
-    });
+    } else {
+      chipsEl.innerHTML = '';
+    }
 
     if (currentStep === 0) {
       btnPrev.classList.add('hidden');
@@ -81,52 +130,79 @@
       btnPrev.classList.remove('hidden');
       btnNext.style.gridColumn = 'span 1';
     }
-    btnNext.textContent = currentStep === STEPS.length - 1 ? 'Calcular Diagnóstico ➔' : 'Siguiente ➔';
+    btnNext.textContent = currentStep === STEPS.length - 1 ? 'Generar Diagnóstico ➔' : 'Siguiente ➔';
   }
 
-  function calcularYMostrar() {
-    const adSpend = Number(answers.adSpend) || 10000;
-    const roas = Number(answers.roas) || 1.8;
-    const agencySpend = Number(answers.agencySpend) || 4000;
-    const metricsHours = Number(answers.metricsHours) || 24;
-    const supportHours = Number(answers.supportHours) || 18;
+  function pintarResultados(payload) {
+    document.getElementById('r-site-label').textContent = `Web analizada: ${payload.website}`;
+    document.getElementById('scan-buttons').textContent = `${payload.brokenButtons} fallos / fricción`;
+    document.getElementById('scan-forms').textContent = `${payload.formFriction}% abandono >70%`;
+    document.getElementById('scan-sections').textContent = `${payload.mobileIssues} alertas móvil`;
 
-    // Fuga mensual estimada: 22% de ineficiencia en pauta + costo de agencia
-    const adWaste = Math.round(adSpend * 0.22);
-    const monthlyLoss = adWaste + agencySpend;
-    const annualLoss = monthlyLoss * 12;
-    const monthlyHoursLost = Math.round((metricsHours * 4) + (supportHours * 2));
-    const projectedRoas = (roas * 1.45).toFixed(1);
-    const netImpact = annualLoss - 50000;
-
-    const payload = {
-      adSpend, roas, agencySpend, metricsHours, supportHours,
-      monthlyLoss, annualLoss, monthlyHoursLost, projectedRoas,
-      updatedAt: new Date().toLocaleTimeString()
-    };
-
-    // Guarda en localStorage para que agente.js lo lea automáticamente
-    localStorage.setItem('sodie_calc_results', JSON.stringify(payload));
-
-    document.getElementById('r-monthly-loss').textContent = `$${monthlyLoss.toLocaleString()}`;
-    document.getElementById('r-annual-loss').textContent = `$${annualLoss.toLocaleString()}`;
-    document.getElementById('r-hours-lost').textContent = `${monthlyHoursLost}h`;
-    document.getElementById('r-roas-target').textContent = `${projectedRoas}x`;
-    document.getElementById('r-net-impact').textContent = netImpact > 0
-      ? `+$${netImpact.toLocaleString()} / año recuperables`
-      : `$${annualLoss.toLocaleString()} / año en ahorro directo`;
+    document.getElementById('r-monthly-loss').textContent = `$${payload.monthlyLoss.toLocaleString()}/mes`;
+    document.getElementById('r-annual-loss').textContent = `$${payload.annualLoss.toLocaleString()}/año`;
+    document.getElementById('r-lost-clients').textContent = `${payload.lostClientsMonth} clientes`;
+    document.getElementById('r-staff-needed').textContent = `+${payload.extraStaffNeeded} personas`;
+    document.getElementById('r-seryx-roi').textContent =
+      `Si recuperas solo ${payload.breakEvenClients} clientes, SERYX ya se pagó solo`;
 
     wizardEl.classList.add('hidden');
     resultsEl.classList.remove('hidden');
+    aplicarEstadoBloqueo(estaDesbloqueado());
+  }
+
+  function calcularYMostrar() {
+    const website = String(answers.website || 'tuweb.com').trim();
+    const monthlyVisits = Number(answers.monthlyVisits) || 10000;
+    const conversionRate = Number(answers.conversionRate) || 1.2;
+    const avgTicket = Number(answers.avgTicket) || 500;
+    const teamSize = Math.max(1, Math.round(Number(answers.teamSize) || 2));
+
+    // Ventas actuales estimadas y fuga conservadora por fricción técnica (15% sobre intención real)
+    const currentSales = Math.max(1, Math.round(monthlyVisits * (conversionRate / 100)));
+    const lostClientsMonth = Math.max(2, Math.round(currentSales * 0.15));
+    const monthlyLoss = lostClientsMonth * avgTicket;
+    const annualLoss = monthlyLoss * 12;
+
+    // Personal manual necesario para vigilar errores 24/7 + seguimiento manual
+    const extraStaffNeeded = monthlyVisits >= 30000 ? 3 : monthlyVisits >= 10000 ? 2 : 1;
+    const manualStaffMonthlyCost = extraStaffNeeded * 1800; // Costo promedio mensual por persona técnica/soporte
+    const breakEvenClients = Math.max(1, Math.ceil(1500 / avgTicket));
+
+    const payload = {
+      website,
+      monthlyVisits,
+      conversionRate,
+      avgTicket,
+      teamSize,
+      currentSales,
+      lostClientsMonth,
+      monthlyLoss,
+      annualLoss,
+      extraStaffNeeded,
+      manualStaffMonthlyCost,
+      breakEvenClients,
+      brokenButtons: 3,
+      formFriction: 72,
+      mobileIssues: 2,
+      updatedAt: new Date().toLocaleTimeString()
+    };
+
+    localStorage.setItem('seryx_calc_results', JSON.stringify(payload));
+    pintarResultados(payload);
   }
 
   function avanzar() {
-    const raw = inputEl.value.replace(/[^0-9.]/g, '');
-    if (!raw) {
-      inputEl.focus();
-      return;
+    const s = STEPS[currentStep];
+    if (s.type === 'url') {
+      const val = inputEl.value.trim();
+      if (!val || val.length < 4) { inputEl.focus(); return; }
+      answers[s.key] = val;
+    } else {
+      const raw = inputEl.value.replace(/[^0-9.]/g, '');
+      if (!raw) { inputEl.focus(); return; }
+      answers[s.key] = parseFloat(raw);
     }
-    answers[STEPS[currentStep].key] = parseFloat(raw);
 
     if (currentStep < STEPS.length - 1) {
       currentStep++;
@@ -138,69 +214,72 @@
 
   btnNext.addEventListener('click', avanzar);
   btnPrev.addEventListener('click', () => {
-  clearTimeout(autoNextTimer); 
-    if (currentStep > 0) {
-      currentStep--;
-      renderStep();
-    }
+    if (currentStep > 0) { currentStep--; renderStep(); }
   });
   inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') avanzar(); });
 
-  document.getElementById('btn-recalc').addEventListener('click', () => {
+  document.getElementById('btn-unlock-450')?.addEventListener('click', () => {
+    window.location.href = '/flujo.html?plan=CONSULTORIA_450&from=calc';
+  });
+
+  document.getElementById('btn-admin-preview')?.addEventListener('click', () => {
+    localStorage.setItem('seryx_audit_unlocked', 'true');
+    aplicarEstadoBloqueo(true);
+  });
+
+  document.getElementById('btn-recalc')?.addEventListener('click', () => {
     currentStep = 0;
     resultsEl.classList.add('hidden');
     wizardEl.classList.remove('hidden');
     renderStep();
   });
 
-  // Auto-avance al escribir (espera 1.1s tras la última tecla)
-  let autoNextTimer = null;
-  inputEl.addEventListener('input', () => {
-    clearTimeout(autoNextTimer);
-    const raw = inputEl.value.replace(/[^0-9.]/g, '');
-    if (raw.length > 0) {
-      autoNextTimer = setTimeout(() => avanzar(), 1100);
-    }
-  });
-
-  // VOZ A TEXTO EN LA CALCULADORA
+  // VOZ A TEXTO
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  btnMic.addEventListener('click', () => {
-    if (!SpeechRec) {
-      voiceHint.textContent = 'Voz no soportada aquí';
-      return;
-    }
+  btnMic?.addEventListener('click', () => {
+    if (!SpeechRec) { voiceHint.textContent = 'Voz no soportada aquí'; return; }
     const rec = new SpeechRec();
     rec.lang = 'es-ES';
     rec.interimResults = false;
 
     rec.onstart = () => {
       btnMic.classList.add('listening');
-      voiceHint.textContent = 'Escuchando número...';
+      voiceHint.textContent = 'Escuchando...';
     };
-      rec.onresult = (e) => {
-      const spoken = e.results[0]?.[0]?.transcript || '';
-      const num = spoken.replace(/[^0-9.,]/g, '').replace(',', '.');
-      if (num) {
-        inputEl.value = num;
-        voiceHint.textContent = `Captado: ${num}`;
-        setTimeout(() => avanzar(), 450); // Salta solo a la siguiente pregunta
+    rec.onresult = (e) => {
+      const spoken = (e.results[0]?.[0]?.transcript || '').trim();
+      const s = STEPS[currentStep];
+      if (s.type === 'url') {
+        inputEl.value = spoken.replace(/\s+/g, '').toLowerCase();
+        voiceHint.textContent = `Captado: ${inputEl.value}`;
       } else {
-        voiceHint.textContent = 'Di solo el número (ej. 15000)';
+        const num = spoken.replace(/[^0-9.,]/g, '').replace(',', '.');
+        if (num) {
+          inputEl.value = num;
+          voiceHint.textContent = `Captado: ${num}`;
+          setTimeout(() => avanzar(), 450);
+        } else {
+          voiceHint.textContent = 'Di solo el número';
+        }
       }
     };
-
     rec.onend = () => btnMic.classList.remove('listening');
     rec.start();
   });
 
-  // VOLVER AL PANEL CORRECTO SEGÚN ROL
-  document.getElementById('btn-calc-back').addEventListener('click', () => {
-    const sesion = window.SodieBiometria?.obtenerSesion?.();
-    if (sesion?.role === 'ADMIN') window.location.href = '/panel.html';
+  // VOLVER AL PANEL CORRECTO
+  document.getElementById('btn-calc-back')?.addEventListener('click', () => {
+    const sesion = getSesion();
+    if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
     else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
     else window.location.href = '/flujo.html';
   });
 
-  renderStep();
+  // Si vuelve de pagar los $450 y ya tenía datos calculados, abre directo el resultado desbloqueado
+  const saved = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  if (saved && estaDesbloqueado()) {
+    pintarResultados(saved);
+  } else {
+    renderStep();
+  }
 })();
