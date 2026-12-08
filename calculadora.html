@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>S#1 • Calculadora de Fuga y ROAS</title>
+  <title>SERYX • Calculadora de Fuga Web</title>
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/css/moods.css">
   <style>
@@ -11,12 +11,12 @@
     body {
       margin: 0; min-height: 100vh; background: #000; color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 18px 44px 48px 16px; display: flex; flex-direction: column; align-items: center;
+      padding: 18px 16px 48px; display: flex; flex-direction: column; align-items: center;
     }
-    .shell { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 16px; }
+    .shell { width: 100%; max-width: 490px; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 16px; border-radius: 16px;
+      padding: 12px 16px; border-radius: 16px; background: #0a0a0a; border: 1px solid #262626;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1.5px; }
     .emblem-sm {
@@ -28,7 +28,8 @@
       border: 1px solid #fff; font-weight: 700;
     }
     .card {
-      padding: 22px; border-radius: 20px; display: flex; flex-direction: column; gap: 16px;
+      padding: 22px; border-radius: 20px; background: #0a0a0a; border: 1px solid #262626;
+      display: flex; flex-direction: column; gap: 15px;
     }
     .progress-wrap {
       width: 100%; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden;
@@ -37,17 +38,14 @@
       height: 100%; width: 20%; background: var(--accent, #c084fc);
       box-shadow: 0 0 12px var(--accent, #c084fc); transition: width 0.3s ease;
     }
-    h2 { margin: 0; font-size: 1.18rem; line-height: 1.35; }
+    h2 { margin: 0; font-size: 1.15rem; line-height: 1.35; }
     p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
 
-    /* INPUT CON MICRÓFONO INTEGRADO (TEXTO + VOZ A TEXTO) */
-    .voice-input-row {
-      display: flex; gap: 10px; align-items: center;
-    }
+    .voice-input-row { display: flex; gap: 10px; align-items: center; }
     .voice-input-row input {
       flex: 1; padding: 14px 16px; border-radius: 14px;
       background: rgba(0, 0, 0, 0.55); border: 1px solid var(--card-border, #333);
-      color: #fff; font-size: 1rem; font-weight: 700;
+      color: #fff; font-size: 0.96rem; font-weight: 700;
     }
     .mic-mini {
       width: 50px; height: 50px; min-width: 50px; border-radius: 50%;
@@ -67,24 +65,54 @@
       border: 1px solid var(--card-border, #333); cursor: pointer;
     }
 
-    /* RESULTADOS */
-    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    /* RENDER DE FALLOS DETECTADOS EN LA WEB */
+    .scan-box {
+      padding: 14px; border-radius: 14px; background: rgba(0,0,0,0.55);
+      border: 1px solid var(--card-border, #2e2e2e);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .scan-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.8rem; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .scan-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .scan-tag {
+      font-size: 0.7rem; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      background: rgba(255, 59, 92, 0.16); color: #ff6b84; border: 1px solid rgba(255, 59, 92, 0.4);
+    }
+
+    /* BLOQUE DE PÉRDIDAS CON BLUR + CANDADO ($450) */
+    .loss-wrap { position: relative; border-radius: 16px; overflow: hidden; }
+    .result-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      transition: filter 0.35s ease;
+    }
+    .result-grid.blurred {
+      filter: blur(9px); user-select: none; pointer-events: none; opacity: 0.78;
+    }
     .res-box {
-      padding: 14px; border-radius: 14px; background: var(--inner-box, rgba(0,0,0,0.45));
+      padding: 14px; border-radius: 14px; background: var(--inner-box, rgba(0,0,0,0.55));
       border: 1px solid var(--card-border, #333);
     }
     .res-box span { display: block; font-size: 0.72rem; color: var(--sub, #a1a1aa); margin-bottom: 4px; }
-    .res-box strong { font-size: 1.25rem; }
+    .res-box strong { font-size: 1.2rem; }
     .res-box.full { grid-column: 1 / -1; text-align: center; }
 
-    .demo-video {
-      width: 100%; border-radius: 14px; border: 1px solid var(--card-border, #333);
-      max-height: 180px; object-fit: cover;
+    .lock-overlay {
+      position: absolute; inset: 0; z-index: 5;
+      background: rgba(8, 4, 16, 0.72); backdrop-filter: blur(4px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 10px; padding: 18px; text-align: center;
+      border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 16px;
     }
+    .lock-overlay strong { font-size: 0.96rem; color: #fff; }
+    .lock-overlay small { font-size: 0.76rem; color: #c4b5fd; line-height: 1.4; }
 
     button.action {
-      width: 100%; padding: 14px; border-radius: 14px; font-size: 0.9rem; font-weight: 800; cursor: pointer;
+      width: 100%; padding: 14px; border-radius: 14px; font-size: 0.88rem; font-weight: 800; cursor: pointer;
     }
+    .btn-white { background: #fff; color: #000; border: none; }
+    .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .hidden { display: none !important; }
   </style>
@@ -94,12 +122,12 @@
     <header class="topbar">
       <div class="brand">
         <span class="emblem-sm">S</span>
-        <span>CALCULADORA S#1</span>
+        <span>CALCULADORA SERYX</span>
       </div>
       <button type="button" id="btn-calc-back" class="btn-outline" style="padding:6px 12px; border-radius:10px; font-size:0.75rem; cursor:pointer;">← Volver</button>
     </header>
 
-    <!-- PASO A PASO INTERACTIVO -->
+    <!-- PASO A PASO -->
     <section id="calc-wizard" class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span id="step-counter" class="badge">PASO 1 DE 5</span>
@@ -107,11 +135,11 @@
       </div>
       <div class="progress-wrap"><div id="calc-progress" class="progress-fill"></div></div>
 
-      <h2 id="step-question">¿Cuánto invierten actualmente al mes en anuncios (USD)?</h2>
-      <p id="step-sub">Incluye tu presupuesto mensual de LinkedIn Ads o Meta Ads.</p>
+      <h2 id="step-question">¿Cuál es el enlace de tu sitio web?</h2>
+      <p id="step-sub">Revisaremos botones, secciones y formularios para proyectar tu fuga real.</p>
 
       <div class="voice-input-row">
-        <input type="text" id="calc-input" inputmode="decimal" placeholder="Ej. 15000" autocomplete="off" />
+        <input type="text" id="calc-input" placeholder="Ej. https://tuempresa.com" autocomplete="off" />
         <button type="button" id="btn-calc-mic" class="mic-mini" title="Dictar por voz">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
             <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
@@ -129,34 +157,69 @@
       </div>
     </section>
 
-    <!-- PANTALLA DE RESULTADOS -->
+    <!-- PANTALLA DE RESULTADOS (BLOQUEADA $450 -> DESBLOQUEADA) -->
     <section id="calc-results" class="card hidden">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2>Diagnóstico de Fuga S#1</h2>
-        <span class="badge">LISTO ✓</span>
+        <h2>Diagnóstico Web SERYX</h2>
+        <span id="audit-badge" class="badge">VISTA PREVIA</span>
       </div>
-      <p>Estos datos ya quedaron sincronizados con tu Agente en Vivo.</p>
+      <p id="r-site-label">Web analizada: —</p>
 
-      <!-- Video opcional mostrando carga de datos en tiempo real -->
-      <video id="calc-demo-video" class="demo-video hidden" autoplay muted loop playsinline></video>
-
-      <div class="result-grid">
-        <div class="res-box"><span>Pérdida Mensual</span><strong id="r-monthly-loss">$0</strong></div>
-        <div class="res-box"><span>Pérdida Anual</span><strong id="r-annual-loss">$0</strong></div>
-        <div class="res-box"><span>Horas Perdidas / Mes</span><strong id="r-hours-lost">0h</strong></div>
-        <div class="res-box"><span>ROAS Proyectado</span><strong id="r-roas-target">0.0x</strong></div>
-        <div class="res-box full">
-          <span>Retorno Estimado vs Licencia Anual ($50,000)</span>
-          <strong id="r-net-impact">+$0 / año recuperables</strong>
+      <!-- RENDER DE PROBLEMAS DETECTADOS (BOTONES, SECCIONES, FORMULARIOS) -->
+      <div class="scan-box">
+        <div class="scan-row">
+          <span>Botones de acción / Checkout</span>
+          <span id="scan-buttons" class="scan-tag">3 puntos de fricción</span>
+        </div>
+        <div class="scan-row">
+          <span>Formularios de captura</span>
+          <span id="scan-forms" class="scan-tag">Abandono >70%</span>
+        </div>
+        <div class="scan-row">
+          <span>Secciones / Vista móvil</span>
+          <span id="scan-sections" class="scan-tag">Fuga silenciosa</span>
         </div>
       </div>
 
-      <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">
-        Hablar con Agente (con mis datos) ➔
-      </button>
-      <button type="button" onclick="window.location.href='/flujo.html'" class="action btn-outline">
-        Ir Directo a Pago / Activación ($50K) ➔
-      </button>
+      <!-- PÉRDIDAS TAPADAS HASTA PAGAR $450 -->
+      <div class="loss-wrap">
+        <div id="loss-grid" class="result-grid blurred">
+          <div class="res-box"><span>Pérdida Mensual</span><strong id="r-monthly-loss">$0</strong></div>
+          <div class="res-box"><span>Pérdida Anual</span><strong id="r-annual-loss">$0</strong></div>
+          <div class="res-box"><span>Clientes Perdidos / Mes</span><strong id="r-lost-clients">0</strong></div>
+          <div class="res-box"><span>Personal p/ cubrirlo</span><strong id="r-staff-needed">0 personas</strong></div>
+          <div class="res-box full">
+            <span>SERYX resuelve esto (100% acreditable si activas en 7 días)</span>
+            <strong id="r-seryx-roi">Recuperación estimada desde el mes 1</strong>
+          </div>
+        </div>
+
+        <!-- OVERLAY DE BLOQUEO $450 -->
+        <div id="lock-overlay" class="lock-overlay">
+          <strong>Diagnóstico Completo Bloqueado</strong>
+          <small>Desbloquea tu fuga exacta mensual, anual y reporte técnico de botones, secciones y formularios (100% acreditable a SERYX).</small>
+          <button type="button" id="btn-unlock-450" class="action btn-white" style="padding:12px;">
+            Ver Resultados Reales por $450 ➔
+          </button>
+          <button type="button" id="btn-admin-preview" class="btn-outline hidden" style="padding:7px 12px; border-radius:10px; font-size:0.74rem; cursor:pointer;">
+            👁️ Vista Admin (Desbloquear Prueba)
+          </button>
+        </div>
+      </div>
+
+      <!-- ACCIONES TRAS DESBLOQUEAR ($450 PAGADO) -->
+      <div id="unlocked-actions" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <p style="color:#fff; font-weight:700; text-align:center;">
+          SERYX resuelve esto automáticamente instalando su API y recuperando a cada visitante que abandona.
+        </p>
+        <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">
+          Consultar con Agente cómo se resuelve ➔
+        </button>
+        <button type="button" onclick="window.location.href='/flujo.html?plan=SERYX_RESTANTE'" class="action btn-outline">
+          Acceder a SERYX (Pagar restante: $1,050) ➔
+        </button>
+      </div>
+
       <button type="button" id="btn-recalc" class="action btn-outline" style="font-size:0.8rem;">
         ↻ Volver a calcular
       </button>
