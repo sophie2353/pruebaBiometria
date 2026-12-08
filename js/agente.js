@@ -1,98 +1,286 @@
 /**
- * SERYX - Guion Inteligente Multi-Pregunta y Cierre Operativo (js/guion-agente.js)
+ * SERYX - Motor del Agente en Vivo (js/agente.js)
+ * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB de fuga web + Voz anti-freeze.
  */
-window.SERYX_BRAIN = (() => {
-  const INTENTS = [
-    {
-      id: 'perdidas',
-      keywords: ['calcul', 'perdid', 'pierd', 'dinero', 'fuga', 'numero', 'dato', 'resultado', 'cuanto pierdo', 'video'],
-      showReplay: true,
-      reply: (d) => d
-        ? `Con ${d.monthlyVisits.toLocaleString()} visitas al mes y un ticket de $${d.avgTicket.toLocaleString()}, los errores en botones, formularios y móvil en ${d.website} te están haciendo perder cerca de $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).`
-        : 'Cuando un botón falla o un formulario corta a un visitante al 70% del recorrido, pierdes entre un 10% y 20% de tus ventas mensuales sin enterarte.'
-    },
-    {
-      id: 'precio',
-      keywords: ['precio', 'cuesta', 'valor', 'pagar', 'restante', 'diferencia', '450', '1500', '2750', 'cupo', 'costo'],
-      reply: (d) => {
-        const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
-        if (yaPago450) {
-          return 'Como ya cubriste los $450 de la auditoría, ese monto se acredita al 100%: solo pagas el restante de $1,050 USD para activar tu licencia completa de SERYX (cupos 1–2) y frenar esa fuga hoy mismo.';
-        }
-        return 'La auditoría de 24 horas cuesta $450 USD y es 100% acreditable si activas SERYX en los próximos 7 días: la licencia completa es de $1,500 USD para los primeros 2 cupos (solo $1,050 restantes) y $2,750 USD del cupo 3 al 10.';
-      }
-    },
-    {
-      id: 'instalacion',
-      keywords: ['instal', 'api', 'script', 'codigo', 'integr', 'tarda', 'tiempo', 'como se pone', 'web'],
-      reply: () => 'La instalación toma menos de 5 minutos: te entregamos tu API Key única y un solo script ligero que pegas en tu web. No ralentiza la página y empieza a rastrear botones, idioma, formularios y dispositivos al instante.'
-    },
-    {
-      id: 'alertas_recuperacion',
-      keywords: ['avisa', 'notif', 'slack', 'push', 'correo', 'email', 'recuper', 'funciona', 'error', 'boton'],
-      reply: () => 'Cuando un visitante avanza al 70% u 80% y sale por un fallo, SERYX alerta al instante a tu equipo por Slack, Push o correo indicando exactamente qué ocurrió. Apenas lo corrigen, se dispara el aviso de recuperación al cliente ("ya lo solucionamos, vuelve aquí") por Push de SERYX o desde tu propio soporte.'
-    },
-    {
-      id: 'equipo_estres',
-      keywords: ['equipo', 'personal', 'contratar', 'soporte', 'empleado', 'estres', 'manual', 'nosotros'],
-      reply: (d) => d
-        ? `Para revisar manualmente cada abandono y fallo en ${d.website} tendrías que contratar al menos ${d.extraStaffNeeded} persona(s) extra (unos $${d.manualStaffMonthlyCost.toLocaleString()}/mes en nómina). Si en cambio se lo cargas a tu equipo actual de ${d.teamSize} persona(s), trabajan saturados y estresados: baja la calidad, bajan los resultados y pierdes todavía más clientes.`
-        : 'Vigilar fallos y recuperar visitantes manualmente te obliga a contratar personal extra cada mes, o a sobrecargar a tu equipo actual. Un equipo estresado trabaja peor, entrega menos resultados y hace que se escapen más clientes.'
-    },
-    {
-      id: 'seguridad',
-      keywords: ['segur', 'dato', 'privac', 'aislad', 'cliente', 'compart', 'contrato', 'respaldo'],
-      reply: () => 'Cada empresa opera 100% aislada con su propia API Key y Client ID. Tus alertas, errores y notificaciones de recuperación jamás se cruzan con otros clientes, y el pago se procesa directamente por KunfuPay según tu país.'
-    }
-  ];
+(() => {
+  const orb = document.getElementById('agent-orb');
+  const replayBox = document.getElementById('agent-replay');
+  const replayLoading = document.getElementById('replay-loading');
+  const replayStage = document.getElementById('replay-stage');
+  const replayBar = document.getElementById('replay-bar');
+  const replayTime = document.getElementById('replay-time');
+  const stateEl = document.getElementById('agent-state');
+  const captionsBox = document.getElementById('live-captions');
+  const captionUser = document.getElementById('caption-user');
+  const captionAgent = document.getElementById('caption-agent');
+  const quickEl = document.getElementById('quick-replies');
+  const form = document.getElementById('agent-form');
+  const input = document.getElementById('agent-input');
+  const btnMic = document.getElementById('btn-mic');
+  const btnVoice = document.getElementById('btn-toggle-voice');
+  const btnBack = document.getElementById('btn-back');
 
-  // Cierre dinámico obligatorio cuando ya hay contexto o múltiples preguntas
-  function construirCierre(d, yaIncluyoEquipo) {
-    const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
-    const restanteTxt = yaPago450 ? 'solo el restante ($1,050 USD)' : 'tu acceso a SERYX ($1,500 acreditando tus $450)';
+  let voiceEnabled = true;
+  let autoListenEnabled = false;
+  let isListening = false;
+  let listenTimeout = null;
+  let replayTimers = [];
+  let consultaCount = 0;
+  let typeTimer = null;
 
-    if (d) {
-      const bloqueEquipo = yaIncluyoEquipo
-        ? ''
-        : ` Mantener esto manual te obliga a contratar ${d.extraStaffNeeded} persona(s) extra o sobrecargar a tu equipo actual de ${d.teamSize}: más estrés significa menor rendimiento, peores resultados y menos clientes.`;
-      return `En números fríos: estás dejando ir $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).${bloqueEquipo} Con ${d.breakEvenClients} cliente(s) recuperado(s), SERYX ya se pagó solo. ¿Pasamos a pagar ${restanteTxt} e instalamos tu API ahora?`;
-    }
+  const calcData = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
 
-    return `Cada semana sin alertas en tiempo real son clientes perdidos y más estrés para tu equipo, lo que termina en menor rendimiento y menos ventas. ¿Pasamos a activar ${restanteTxt} ahora?`;
+  function detenerReplay() {
+    replayTimers.forEach((id) => clearTimeout(id));
+    replayTimers = [];
+    if (replayBox) replayBox.classList.add('hidden');
+    if (orb) orb.classList.remove('hidden');
   }
 
-  function responder(textoUsuario, calcData, consultaCount) {
-    const q = (textoUsuario || '').toLowerCase();
-    const matches = INTENTS.filter((intent) => intent.keywords.some((k) => q.includes(k)));
+  function iniciarReplay(data) {
+    if (!data || !replayBox) return;
+    detenerReplay();
 
-    // Si hizo 1, 2 o 3 preguntas juntas en el mismo mensaje, responde TODAS sin omitir ninguna
-    if (matches.length > 0) {
-      const conectores = ['', ' Además, ', ' Y sobre lo otro: ', ' Por último, '];
-      const partes = matches.slice(0, 4).map((m, idx) => `${conectores[idx] || ' '}${m.reply(calcData)}`);
-      const showReplay = matches.some((m) => m.showReplay);
-      const yaIncluyoEquipo = matches.some((m) => m.id === 'equipo_estres');
+    orb.classList.add('hidden');
+    replayBox.classList.remove('hidden');
+    replayLoading.classList.remove('hidden');
+    replayStage.classList.add('hidden');
+    replayBar.style.width = '0%';
+    replayTime.textContent = '00:00';
 
-      const debeCerrar = matches.length >= 2 || consultaCount >= 2 || Boolean(calcData);
-      const closing = debeCerrar ? construirCierre(calcData, yaIncluyoEquipo) : '¿Tienes otra duda técnica o activamos tu API ahora?';
+    const tLoad = setTimeout(() => {
+      replayLoading.classList.add('hidden');
+      replayStage.classList.remove('hidden');
+      correrBucleReplay(data);
+    }, 1000);
+    replayTimers.push(tLoad);
+  }
 
-      return {
-        answer: partes.join(' ').trim(),
-        closing,
-        showReplay,
-        cta: debeCerrar
+  function escribirSubtitulo(pregunta, respuesta) {
+    if (!captionsBox || !captionAgent) return;
+    clearInterval(typeTimer);
+    captionsBox.classList.remove('hidden');
+    captionUser.textContent = `Tú: "${pregunta}"`;
+    captionAgent.textContent = '';
+
+    let i = 0;
+    typeTimer = setInterval(() => {
+      captionAgent.textContent += respuesta.charAt(i);
+      i++;
+      if (i >= respuesta.length) clearInterval(typeTimer);
+    }, 18);
+  }
+
+  function correrBucleReplay(data) {
+    const rows = [
+      { label: 'Web Analizada', val: data.website, alert: false },
+      { label: 'Tráfico / Ticket', val: `${data.monthlyVisits.toLocaleString()} vis • $${data.avgTicket}`, alert: false },
+      { label: 'Fuga Mensual', val: `-$${data.monthlyLoss.toLocaleString()}/mes`, alert: true },
+      { label: 'Fuga Anual • Nómina extra', val: `-$${data.annualLoss.toLocaleString()} • +${data.extraStaffNeeded} pers.`, alert: true }
+    ];
+
+    replayStage.innerHTML = rows.map((r) => `
+      <div class="replay-row ${r.alert ? 'alert' : ''}">
+        <span>${r.label}</span>
+        <strong>${r.val}</strong>
+      </div>
+    `).join('');
+
+    const domRows = replayStage.querySelectorAll('.replay-row');
+    domRows.forEach((el, idx) => {
+      replayTimers.push(setTimeout(() => el.classList.add('show'), (idx + 1) * 700));
+    });
+
+    let elapsed = 0;
+    const totalMs = 6000;
+    const step = 100;
+
+    function tick() {
+      elapsed += step;
+      replayBar.style.width = `${Math.min(100, (elapsed / totalMs) * 100)}%`;
+      replayTime.textContent = `00:0${Math.floor(elapsed / 1000)}`;
+
+      if (elapsed < totalMs) replayTimers.push(setTimeout(tick, step));
+      else replayTimers.push(setTimeout(() => correrBucleReplay(data), 500));
+    }
+    tick();
+  }
+
+  // VOZ ANTI-FREEZE
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+
+  function resetMicUI(textoEstado = 'Conectado • Toca el micrófono') {
+    isListening = false;
+    clearTimeout(listenTimeout);
+    if (btnMic) btnMic.classList.remove('listening');
+    if (stateEl) stateEl.textContent = textoEstado;
+  }
+
+  function detenerEscucha() {
+    clearTimeout(listenTimeout);
+    if (recognition && isListening) {
+      try { recognition.abort(); } catch {}
+    }
+    resetMicUI();
+  }
+
+  function iniciarEscucha() {
+    if (!SpeechRec) { stateEl.textContent = 'Sin soporte de voz • Usa el teclado'; return; }
+    if (isListening) { detenerEscucha(); return; }
+
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    orb.classList.remove('speaking');
+
+    try {
+      recognition = new SpeechRec();
+      recognition.lang = 'es-ES';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        autoListenEnabled = true;
+        btnMic.classList.add('listening');
+        stateEl.textContent = 'Escuchando... puedes hacer varias preguntas';
+
+        clearTimeout(listenTimeout);
+        listenTimeout = setTimeout(() => {
+          if (isListening) {
+            try { recognition.abort(); } catch {}
+            resetMicUI('Sin audio • Toca para hablar');
+          }
+        }, 12000);
       };
-    }
 
-    // Fallback inteligente si no matchea palabra exacta
-    return {
-      answer: calcData
-        ? `Ya tengo tus datos de ${calcData.website}: estás perdiendo $${calcData.monthlyLoss.toLocaleString()}/mes ($${calcData.annualLoss.toLocaleString()}/año). SERYX detecta cada error en botones o formularios, avisa a tu equipo al instante y recupera al cliente automáticamente.`
-        : 'SERYX detecta en tiempo real por qué abandonan tu web (botones, formularios, idioma o dispositivo), avisa a tu equipo y recupera al visitante apenas se corrige.',
-      closing: construirCierre(calcData, false),
-      showReplay: Boolean(calcData),
-      cta: consultaCount >= 2 || Boolean(calcData)
-    };
+      recognition.onresult = (event) => {
+        clearTimeout(listenTimeout);
+        const transcript = event.results[0]?.[0]?.transcript || '';
+        resetMicUI('Analizando...');
+        if (transcript.trim()) procesarConsulta(transcript.trim());
+      };
+
+      recognition.onerror = (e) => {
+        clearTimeout(listenTimeout);
+        resetMicUI(e.error === 'no-speech' ? 'No te escuché • Toca para hablar' : 'Micrófono listo');
+      };
+
+      recognition.onend = () => {
+        clearTimeout(listenTimeout);
+        if (isListening) resetMicUI();
+      };
+
+      recognition.start();
+    } catch {
+      resetMicUI('Toca el micrófono para hablar');
+    }
   }
 
-  return { responder };
+  function hablar(texto) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+
+    const utter = new SpeechSynthesisUtterance(texto);
+    utter.lang = 'es-ES';
+    utter.rate = 1.05;
+
+    utter.onstart = () => {
+      orb.classList.add('speaking');
+      stateEl.textContent = 'Agente respondiendo...';
+    };
+    utter.onend = () => {
+      orb.classList.remove('speaking');
+      stateEl.textContent = 'Conectado • Esperando respuesta';
+      if (autoListenEnabled) {
+        setTimeout(() => { if (!isListening) iniciarEscucha(); }, 350);
+      }
+    };
+
+    window.speechSynthesis.speak(utter);
+  }
+
+  function renderQuickReplies(isCta = false) {
+    const payTarget = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+    const payLabel = yaPago450 ? 'Pagar Restante ($1,050) e Instalar API ➔' : 'Activar SERYX Ahora ($1,500) ➔';
+
+    if (isCta) {
+      quickEl.innerHTML = `
+        <button type="button" class="chip-btn cta" data-go="${payTarget}">${payLabel}</button>
+        <button type="button" class="chip-btn" data-q="¿Cómo se instala la API y cómo avisa a mi equipo?">API y Alertas</button>
+        <button type="button" class="chip-btn" data-q="¿Por qué no hacerlo con mi equipo actual?">Mi equipo actual</button>
+      `;
+    } else {
+      const opciones = [
+        '¿Cuánto estoy perdiendo y qué pasa con mi equipo?',
+        '¿Cómo se instala la API y cómo recupera leads?',
+        '¿Cuánto falta por pagar si ya pagué 450?',
+        '¿Mis datos están aislados y seguros?'
+      ];
+      quickEl.innerHTML = opciones.map((op) => `<button type="button" class="chip-btn" data-q="${op}">${op}</button>`).join('');
+    }
+
+    quickEl.querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.go) { window.location.href = btn.dataset.go; return; }
+        procesarConsulta(btn.dataset.q);
+      });
+    });
+  }
+
+  function procesarConsulta(texto) {
+    if (/(activar.*licencia|pagar restante|ir a pago|pasarela|pagar ahora|instalar.*ahora)/i.test(texto)) {
+      detenerEscucha();
+      detenerReplay();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      window.location.href = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+      return;
+    }
+
+    consultaCount++;
+    const resp = window.SERYX_BRAIN.responder(texto, calcData, consultaCount);
+
+    if (resp.showReplay && calcData) iniciarReplay(calcData);
+    else detenerReplay();
+
+    const fullText = `${resp.answer} ${resp.closing || ''}`.trim();
+    escribirSubtitulo(texto, fullText);
+    renderQuickReplies(Boolean(resp.cta));
+    hablar(fullText);
+  }
+
+  btnMic?.addEventListener('click', iniciarEscucha);
+
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = input.value.trim();
+    if (!val) return;
+    input.value = '';
+    detenerEscucha();
+    procesarConsulta(val);
+  });
+
+  btnVoice?.addEventListener('click', () => {
+    voiceEnabled = !voiceEnabled;
+    btnVoice.textContent = voiceEnabled ? '🔊 Voz: ON' : '🔇 Voz: OFF';
+    if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  });
+
+  btnBack?.addEventListener('click', () => {
+    detenerEscucha();
+    detenerReplay();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+    if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
+    else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
+    else window.location.href = '/calculadora.html';
+  });
+
+  if (calcData) {
+    iniciarReplay(calcData);
+    renderQuickReplies(true);
+    stateEl.textContent = `Diagnóstico de ${calcData.website} cargado`;
+  } else {
+    renderQuickReplies(false);
+  }
 })();
