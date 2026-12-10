@@ -1,98 +1,243 @@
 /**
- * SERYX - Guion Inteligente Multi-Pregunta y Cierre Operativo (js/guion-agente.js)
+ * SERYX - Guion Inteligente Multi-Pregunta, TTS Natural y Cierre Progresivo (js/guion-agente.js)
  */
 window.SERYX_BRAIN = (() => {
+  // 1. Conversor de números a letras en español para evitar lectura robótica en TTS
+  function numeroALetras(num) {
+    num = Math.round(Number(num) || 0);
+    if (num === 0) return 'cero';
+
+    const unidades = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+    const especiales = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
+    const decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+    const centenas = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+
+    function convertirMenorMil(n) {
+      if (n === 0) return '';
+      if (n === 100) return 'cien';
+      let texto = '';
+      if (n > 100) {
+        texto += centenas[Math.floor(n / 100)] + ' ';
+        n %= 100;
+      }
+      if (n >= 10 && n <= 19) {
+        return (texto + especiales[n - 10]).trim();
+      }
+      if (n >= 21 && n <= 29) {
+        return (texto + 'veinti' + unidades[n - 20]).trim();
+      }
+      if (n >= 20) {
+        texto += decenas[Math.floor(n / 10)];
+        if (n % 10 > 0) texto += ' y ' + unidades[n % 10];
+        return texto.trim();
+      }
+      return (texto + unidades[n]).trim();
+    }
+
+    if (num >= 1000000) {
+      const millones = Math.floor(num / 1000000);
+      const resto = num % 1000000;
+      const prefijo = millones === 1 ? 'un millón' : `${convertirMenorMil(millones)} millones`;
+      return `${prefijo} ${resto > 0 ? numeroALetras(resto) : ''}`.trim();
+    }
+
+    if (num >= 1000) {
+      const miles = Math.floor(num / 1000);
+      const resto = num % 1000;
+      const prefijo = miles === 1 ? 'mil' : `${convertirMenorMil(miles)} mil`;
+      return `${prefijo} ${resto > 0 ? convertirMenorMil(resto) : ''}`.trim();
+    }
+
+    return convertirMenorMil(num);
+  }
+
+  // 2. Transforma el texto visual en texto limpio para el sintetizador de voz (TTS)
+  function prepararParaVoz(textoVisual) {
+    return textoVisual
+      // Marca fonética exacta
+      .replace(/\bSERYX\b/gi, 'SERICS')
+      // Montos en dólares: "$1,500 USD" o "$450" -> "mil quinientos dólares"
+      .replace(/\$([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)(?:\s*USD)?/gi, (_, cifra) => {
+        const limpio = parseInt(cifra.replace(/,/g, ''), 10);
+        return `${numeroALetras(limpio)} dólares`;
+      })
+      // Números grandes sueltos (ej. "15,000 visitas") -> "quince mil visitas"
+      .replace(/\b([0-9]{1,3}(?:,[0-9]{3})+)\b/g, (_, cifra) => {
+        const limpio = parseInt(cifra.replace(/,/g, ''), 10);
+        return numeroALetras(limpio);
+      })
+      // Limpieza de símbolos que el TTS lee raro
+      .replace(/\(s\)/g, 's')
+      .replace(/\//g, ' por ')
+      .replace(/–/g, ' a ');
+  }
+
+  // 3. Base de conocimiento (Intents)
   const INTENTS = [
     {
       id: 'perdidas',
       keywords: ['calcul', 'perdid', 'pierd', 'dinero', 'fuga', 'numero', 'dato', 'resultado', 'cuanto pierdo', 'video'],
       showReplay: true,
       reply: (d) => d
-        ? `Con ${d.monthlyVisits.toLocaleString()} visitas al mes y un ticket de $${d.avgTicket.toLocaleString()}, los errores en botones, formularios y móvil en ${d.website} te están haciendo perder cerca de $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).`
-        : 'Cuando un botón falla o un formulario corta a un visitante al 70% del recorrido, pierdes entre un 10% y 20% de tus ventas mensuales sin enterarte.'
+        ? `Con ${d.monthlyVisits.toLocaleString()} visitas al mes y un ticket de $${d.avgTicket.toLocaleString()}, los errores silenciosos en botones, formularios y móvil en ${d.website} te están drenando cerca de $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).`
+        : 'Cuando un botón falla o un formulario corta a un visitante al 70% del recorrido, pierdes entre un 10% y 20% de tus ventas mensuales sin que nadie te avise.'
     },
     {
       id: 'precio',
-      keywords: ['precio', 'cuesta', 'valor', 'pagar', 'restante', 'diferencia', '450', '1500', '2750', 'cupo', 'costo'],
-      reply: (d) => {
+      keywords: ['precio', 'cuesta', 'valor', 'pagar', 'restante', 'diferencia', '450', '1500', '2750', 'cupo', 'costo', 'inversion'],
+      reply: () => {
         const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
         if (yaPago450) {
-          return 'Como ya cubriste los $450 de la auditoría, ese monto se acredita al 100%: solo pagas el restante de $1,050 USD para activar tu licencia completa de SERYX (cupos 1–2) y frenar esa fuga hoy mismo.';
+          return 'Como ya cubriste los $450 de la auditoría, ese monto se acredita al 100%: solo cubres el restante de $1,050 USD para activar tu licencia completa de SERYX (cupos 1–2) y blindar tu embudo hoy mismo.';
         }
-        return 'La auditoría de 24 horas cuesta $450 USD y es 100% acreditable si activas SERYX en los próximos 7 días: la licencia completa es de $1,500 USD para los primeros 2 cupos (solo $1,050 restantes) y $2,750 USD del cupo 3 al 10.';
+        return 'La auditoría de 24 horas cuesta $450 USD y es 100% acreditable si activas SERYX en los próximos 7 días: la licencia completa queda en $1,500 USD para los primeros 2 cupos (solo $1,050 restantes) y sube a $2,750 USD del cupo 3 al 10.';
       }
     },
     {
       id: 'instalacion',
       keywords: ['instal', 'api', 'script', 'codigo', 'integr', 'tarda', 'tiempo', 'como se pone', 'web'],
-      reply: () => 'La instalación toma menos de 5 minutos: te entregamos tu API Key única y un solo script ligero que pegas en tu web. No ralentiza la página y empieza a rastrear botones, idioma, formularios y dispositivos al instante.'
+      reply: () => 'La instalación toma menos de 5 minutos: te entregamos tu API Key única y un script ultraligero que pegas en tu web. No afecta la velocidad de carga y empieza a rastrear botones, idioma, formularios y dispositivos al instante.'
     },
     {
       id: 'alertas_recuperacion',
       keywords: ['avisa', 'notif', 'slack', 'push', 'correo', 'email', 'recuper', 'funciona', 'error', 'boton'],
-      reply: () => 'Cuando un visitante avanza al 70% u 80% y sale por un fallo, SERYX alerta al instante a tu equipo por Slack, Push o correo indicando exactamente qué ocurrió. Apenas lo corrigen, se dispara el aviso de recuperación al cliente ("ya lo solucionamos, vuelve aquí") por Push de SERYX o desde tu propio soporte.'
+      reply: () => 'Cuando un visitante avanza al 70% u 80% y sale por un fallo, SERYX alerta al instante a tu equipo por Slack, Push o correo indicando la línea exacta donde ocurrió. Apenas lo corrigen, se dispara el aviso de recuperación al cliente ("ya lo solucionamos, vuelve aquí") por Push de SERYX o desde tu propio soporte.'
     },
     {
       id: 'equipo_estres',
       keywords: ['equipo', 'personal', 'contratar', 'soporte', 'empleado', 'estres', 'manual', 'nosotros'],
       reply: (d) => d
-        ? `Para revisar manualmente cada abandono y fallo en ${d.website} tendrías que contratar al menos ${d.extraStaffNeeded} persona(s) extra (unos $${d.manualStaffMonthlyCost.toLocaleString()}/mes en nómina). Si en cambio se lo cargas a tu equipo actual de ${d.teamSize} persona(s), trabajan saturados y estresados: baja la calidad, bajan los resultados y pierdes todavía más clientes.`
-        : 'Vigilar fallos y recuperar visitantes manualmente te obliga a contratar personal extra cada mes, o a sobrecargar a tu equipo actual. Un equipo estresado trabaja peor, entrega menos resultados y hace que se escapen más clientes.'
+        ? `Vigilar manualmente cada abandono en ${d.website} te obligaría a contratar al menos ${d.extraStaffNeeded} persona(s) extra (unos $${d.manualStaffMonthlyCost.toLocaleString()}/mes en nómina). Si se lo cargas a tu equipo actual de ${d.teamSize} persona(s), trabajan saturados y estresados: baja su rendimiento y pierdes todavía más ventas.`
+        : 'Vigilar fallos y recuperar visitantes manualmente te obliga a contratar personal extra cada mes, o a quemar a tu equipo actual. Un equipo estresado comete más errores y deja escapar más clientes.'
     },
     {
       id: 'seguridad',
       keywords: ['segur', 'dato', 'privac', 'aislad', 'cliente', 'compart', 'contrato', 'respaldo'],
-      reply: () => 'Cada empresa opera 100% aislada con su propia API Key y Client ID. Tus alertas, errores y notificaciones de recuperación jamás se cruzan con otros clientes, y el pago se procesa directamente por KunfuPay según tu país.'
+      reply: () => 'Cada empresa opera 100% aislada con su propia API Key y Client ID. Tus alertas, métricas y notificaciones de recuperación jamás se cruzan con otros clientes, y la activación se procesa directamente por KunfuPay según tu país.'
     }
   ];
 
-  // Cierre dinámico obligatorio cuando ya hay contexto o múltiples preguntas
-  function construirCierre(d, yaIncluyoEquipo) {
+  // 4. Generador de 3 opciones estratégicas (todas empujan al cierre según contexto)
+  function generarOpcionesCierre(matches, d) {
+    const ids = matches.map(m => m.id);
     const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
-    const restanteTxt = yaPago450 ? 'solo el restante ($1,050 USD)' : 'tu acceso a SERYX ($1,500 acreditando tus $450)';
 
-    if (d) {
-      const bloqueEquipo = yaIncluyoEquipo
-        ? ''
-        : ` Mantener esto manual te obliga a contratar ${d.extraStaffNeeded} persona(s) extra o sobrecargar a tu equipo actual de ${d.teamSize}: más estrés significa menor rendimiento, peores resultados y menos clientes.`;
-      return `En números fríos: estás dejando ir $${d.monthlyLoss.toLocaleString()} al mes ($${d.annualLoss.toLocaleString()} al año).${bloqueEquipo} Con ${d.breakEvenClients} cliente(s) recuperado(s), SERYX ya se pagó solo. ¿Pasamos a pagar ${restanteTxt} e instalamos tu API ahora?`;
+    // Si preguntó por precio o ya está en etapa avanzada
+    if (ids.includes('precio')) {
+      return [
+        { label: 'Reservar uno de los 2 cupos de $1,500', intent: 'activar_cupo', action: 'checkout' },
+        { label: 'Ver cómo recuperar la inversión en 1 semana', intent: 'ver_roi', action: 'deep_roi' },
+        { label: 'Revisar qué necesito para instalarlo hoy', intent: 'instalacion', action: 'ask' }
+      ];
     }
 
-    return `Cada semana sin alertas en tiempo real son clientes perdidos y más estrés para tu equipo, lo que termina en menor rendimiento y menos ventas. ¿Pasamos a activar ${restanteTxt} ahora?`;
+    // Si preguntó por equipo o pérdidas
+    if (ids.includes('equipo_estres') || ids.includes('perdidas')) {
+      return [
+        { label: 'Calcular con cuántos clientes se paga solo', intent: 'ver_roi', action: 'deep_roi' },
+        { label: 'Ver condiciones y cupos disponibles ($450 / $1,500)', intent: 'precio', action: 'ask' },
+        { label: 'Activar monitoreo ahora antes de perder más tráfico', intent: 'activar_cupo', action: 'checkout' }
+      ];
+    }
+
+    // Opciones por defecto después del análisis profundo
+    return [
+      { label: 'Ver proyección de recuperación de ventas', intent: 'ver_roi', action: 'deep_roi' },
+      { label: yaPago450 ? 'Aplicar mis $450 y ver cupo restante' : '💳 Ver cómo acreditar los $450 de auditoría', intent: 'precio', action: 'ask' },
+      { label: 'Confirmar compatibilidad con mi web', intent: 'instalacion', action: 'ask' }
+    ];
   }
 
-  function responder(textoUsuario, calcData, consultaCount) {
-    const q = (textoUsuario || '').toLowerCase();
-    const matches = INTENTS.filter((intent) => intent.keywords.some((k) => q.includes(k)));
+  // 5. Cierre progresivo (sin mostrar botón de pago en el primer render)
+  function construirCierreProgresivo(d, matches, consultaCount, esAceptacionAnalisis) {
+    const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
+    const restanteTxt = yaPago450 ? 'el restante de $1,050 USD' : 'tu licencia con los $450 acreditados ($1,500 USD)';
 
-    // Si hizo 1, 2 o 3 preguntas juntas en el mismo mensaje, responde TODAS sin omitir ninguna
-    if (matches.length > 0) {
-      const conectores = ['', ' Además, ', ' Y sobre lo otro: ', ' Por último, '];
-      const partes = matches.slice(0, 4).map((m, idx) => `${conectores[idx] || ' '}${m.reply(calcData)}`);
-      const showReplay = matches.some((m) => m.showReplay);
-      const yaIncluyoEquipo = matches.some((m) => m.id === 'equipo_estres');
-
-      const debeCerrar = matches.length >= 2 || consultaCount >= 2 || Boolean(calcData);
-      const closing = debeCerrar ? construirCierre(calcData, yaIncluyoEquipo) : '¿Tienes otra duda técnica o activamos tu API ahora?';
-
+    // ETAPA 1: Primer renderizado de resultados (NO muestra pagar aún, lanza el gancho)
+    if (consultaCount === 0 && !esAceptacionAnalisis) {
       return {
-        answer: partes.join(' ').trim(),
-        closing,
-        showReplay,
-        cta: debeCerrar
+        closingText: d
+          ? `Estamos hablando de $${d.monthlyLoss.toLocaleString()} que se están evaporando cada mes en ${d.website}. ¿Quieres empezar un análisis más profundo para ver exactamente cómo frenar esta fuga y qué opciones tienes?`
+          : 'Cada día sin visibilidad en tiempo real son ventas que se caen en silencio. ¿Quieres empezar un análisis más profundo de cómo SERYX blinda tu embudo?',
+        options: [
+          { label: 'Sí, empezar análisis profundo', intent: 'iniciar_analisis', action: 'deep_analysis' },
+          { label: 'Ir directo a precios y cupos', intent: 'precio', action: 'ask' }
+        ],
+        showPayButton: false
       };
     }
 
-    // Fallback inteligente si no matchea palabra exacta
-    return {
-      answer: calcData
-        ? `Ya tengo tus datos de ${calcData.website}: estás perdiendo $${calcData.monthlyLoss.toLocaleString()}/mes ($${calcData.annualLoss.toLocaleString()}/año). SERYX detecta cada error en botones o formularios, avisa a tu equipo al instante y recupera al cliente automáticamente.`
-        : 'SERYX detecta en tiempo real por qué abandonan tu web (botones, formularios, idioma o dispositivo), avisa a tu equipo y recupera al visitante apenas se corrige.',
-      closing: construirCierre(calcData, false),
-      showReplay: Boolean(calcData),
-      cta: consultaCount >= 2 || Boolean(calcData)
-    };
-  }
+    // ETAPA 2 y 3: Ya dijo que sí o está haciendo preguntas -> Despliega opciones tácticas que empujan al cierre
+    const opciones = generarOpcionesCierre(matches, d);
+    const golpeRealidad = d
+      ? `En números fríos: con recuperar apenas ${d.breakEvenClients || 2} cliente(s) que hoy se te caen por fallos técnicos, SERYX ya se pagó solo y todo lo demás es utilidad neta.`
+      : 'La diferencia entre seguir adivinando por qué no cierran y detectar el fallo en vivo se paga sola con tus primeras ventas recuperadas.';
 
-  return { responder };
+    const mostrarPagoDirecto = consultaCount >= 2 || matches.some(m => m.id === 'precio');
+
+    return {
+Usa el código con precaución.
+closingText: ${golpeRealidad} ¿Por cuál de estos frentes quieres avanzar para asegurar ${restanteTxt}?,
+options: opciones,
+showPayButton: mostrarPagoDirecto
+};
+}
+// 6. Función principal
+function responder(textoUsuario, calcData, consultaCount = 0) {
+const q = (textoUsuario || '').toLowerCase().trim();
+// Detectar si el usuario aceptó el "Análisis Profundo"
+const esAceptacionAnalisis = /^(si|sí|dale|va|claro|ok|empecemos|quiero|analisis|análisis|profundo|mostrar)/.test(q) && consultaCount <= 1;
+// Detectar si pidió el análisis de ROI / punto de equilibrio
+const pideROI = q.includes('roi') || q.includes('recuperar la inversion') || q.includes('se paga solo') || q.includes('proyeccion');
+let respuestaVisual = '';
+let closingData = null;
+let showReplay = false;
+if (esAceptacionAnalisis) {
+// Respuesta extensa y persuasiva cuando dice "Sí, empezar análisis"
+const bloqueDatos = calcData
+? Al cruzar tus ${calcData.monthlyVisits.toLocaleString()} visitas mensuales con tu ticket de $${calcData.avgTicket.toLocaleString()}, detectamos un punto ciego crítico en ${calcData.website}: estás perdiendo cerca de $${calcData.monthlyLoss.toLocaleString()} cada mes ($${calcData.annualLoss.toLocaleString()} al año) por fricciones invisibles en móvil y formularios. 
+: 'La mayoría de las empresas invierten miles en tráfico pero pierden entre el 10% y el 20% de sus ventas en los últimos clics por errores que Google Analytics jamás reporta a tiempo. ';
+const bloqueOperativo = Para cubrir esto manualmente necesitarías sumar ${calcData ? calcData.extraStaffNeeded : 2} persona(s) extra en soporte (${calcData ? '$' + calcData.manualStaffMonthlyCost.toLocaleString() + '/mes en nómina' : 'miles de dólares en nómina'}) o saturar a tu equipo actual hasta quemarlo. SERYX automatiza todo en menos de 5 minutos: detecta el fallo en vivo, alerta a tu equipo por Slack o Push, y dispara el mensaje de recuperación al cliente apenas se resuelve.;
+respuestaVisual = bloqueDatos + bloqueOperativo;
+closingData = construirCierreProgresivo(calcData, [], consultaCount + 1, true);
+showReplay = Boolean(calcData);
+} else if (pideROI) {
+respuestaVisual = calcData
+? Hagamos la matemática simple para ${calcData.website}: tu fuga actual es de $${calcData.monthlyLoss.toLocaleString()} al mes. Con la auditoría de $450 USD (acreditable al 100% hacia los $1,500 USD de los primeros 2 cupos), basta con rescatar ${calcData.breakEvenClients || 2} cliente(s) este mes para quedar en positivo. El resto del año es margen puro rescatado.
+: 'Con la auditoría inicial de $450 USD —que se descuenta íntegra de los $1,500 USD de la licencia para los primeros 2 cupos— solo necesitas rescatar 1 o 2 ventas perdidas para cubrir la inversión completa.';
+closingData = construirCierreProgresivo(calcData, [{ id: 'precio' }], consultaCount + 1, true);
+} else {
+// Búsqueda multi-pregunta normal
+const matches = INTENTS.filter((intent) => intent.keywords.some((k) => q.includes(k)));
+if (matches.length > 0) {
+const conectores = ['', ' Además, ', ' Sobre el otro punto: ', ' Y por último, '];
+const partes = matches.slice(0, 4).map((m, idx) => ${conectores[idx] || ' '}${m.reply(calcData)});
+respuestaVisual = partes.join(' ').trim();
+showReplay = matches.some((m) => m.showReplay);
+closingData = construirCierreProgresivo(calcData, matches, consultaCount, false);
+} else {
+respuestaVisual = calcData
+? Ya tengo el diagnóstico de ${calcData.website}: estás dejando ir $${calcData.monthlyLoss.toLocaleString()}/mes ($${calcData.annualLoss.toLocaleString()}/año). SERYX detecta cada error en botones o formularios, avisa a tu equipo al instante y recupera al cliente automáticamente.
+: 'SERYX detecta en tiempo real por qué abandonan tu web (botones, formularios, idioma o dispositivo), avisa a tu equipo y recupera al visitante apenas se corrige.';
+closingData = construirCierreProgresivo(calcData, [], consultaCount, false);
+showReplay = Boolean(calcData);
+}
+}
+// Retornamos tanto el texto para pantalla como el texto fonético para la voz
+return {
+// Texto para renderizar en pantalla (con $450, $1,500, SERYX)
+answer: respuestaVisual,
+closing: closingData.closingText,
+fullVisualText: ${respuestaVisual} ${closingData.closingText}.trim(),
+// Texto limpio para pasarle a speechSynthesis / ElevenLabs / OpenAI TTS
+speechAnswer: prepararParaVoz(respuestaVisual),
+speechClosing: prepararParaVoz(closingData.closingText),
+fullSpeechText: prepararParaVoz(${respuestaVisual} ${closingData.closingText}),
+// Control de UI y cierre progresivo
+options: closingData.options,
+showPayButton: closingData.showPayButton,
+showReplay
+};
+}
+return { responder, prepararParaVoz, numeroALetras };
 })();
