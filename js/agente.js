@@ -182,6 +182,100 @@
     }
   }
 
+    // ==========================================
+  // BLINDAJE DE AUDIO (AUTOPLAY + KEEP-ALIVE)
+  // ==========================================
+  let audioUnlocked = false;
+  let pendingSpeech = null;
+  let speechKeepAlive = null;
+
+  function desbloquearAudioNavegador() {
+    if (audioUnlocked || !('speechSynthesis' in window)) return;
+    try {
+      // Utterance silencioso para despertar el motor en iOS Safari y Chrome Android
+      const primer = new SpeechSynthesisUtterance('');
+      primer.volume = 0;
+      window.speechSynthesis.speak(primer);
+      audioUnlocked = true;
+
+      // Si había un diagnóstico inicial esperando voz, lo lanza ahora mismo
+      if (pendingSpeech && voiceEnabled) {
+        const textoARescatar = pendingSpeech;
+        pendingSpeech = null;
+        hablar(textoARescatar);
+      }
+    } catch {}
+  }
+
+  // Escucha el primer toque o tecla en cualquier parte de la pantalla
+  ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+    window.addEventListener(evt, desbloquearAudioNavegador, { once: true, passive: true });
+  });
+
+  function hablar(textoFonetico, esAutoplayInicial = false) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+
+    // Si es el arranque automático y el usuario aún no ha tocado la pantalla,
+    // intentamos hablar pero dejamos el respaldo listo por si el navegador lo bloquea.
+    if (esAutoplayInicial && !audioUnlocked) {
+      pendingSpeech = textoFonetico;
+    }
+
+    window.speechSynthesis.cancel();
+    clearInterval(speechKeepAlive);
+
+    const utter = new SpeechSynthesisUtterance(textoFonetico);
+    utter.lang = 'es-ES';
+    utter.rate = 1.05;
+
+    let inicioConfirmado = false;
+
+    utter.onstart = () => {
+      inicioConfirmado = true;
+      audioUnlocked = true;
+      pendingSpeech = null;
+      orb?.classList.add('speaking');
+      if (stateEl) stateEl.textContent = 'Agente respondiendo...';
+
+      // Evita que Chrome corte audios largos (como el análisis profundo) a los 15s
+      speechKeepAlive = setInterval(() => {
+        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+          window.speechSynthesis.pause();
+          window.speechSynthesis.resume();
+        }
+      }, 10000);
+    };
+
+    utter.onend = () => {
+      clearInterval(speechKeepAlive);
+      orb?.classList.remove('speaking');
+      if (stateEl) stateEl.textContent = 'Conectado • Esperando respuesta';
+      if (autoListenEnabled) {
+        setTimeout(() => { if (!isListening) iniciarEscucha(); }, 350);
+      }
+    };
+
+    utter.onerror = () => {
+      clearInterval(speechKeepAlive);
+      orb?.classList.remove('speaking');
+      // Si falló por bloqueo de autoplay, avisamos sutilmente para que toque
+      if (esAutoplayInicial && !inicioConfirmado && stateEl) {
+        stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
+      }
+    };
+
+    window.speechSynthesis.speak(utter);
+
+    // Fallback para Safari iOS (que a veces ignora speak() sin disparar onerror)
+    if (esAutoplayInicial) {
+      setTimeout(() => {
+        if (!inicioConfirmado && !window.speechSynthesis.speaking && stateEl) {
+          stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
+        }
+      }, 450);
+    }
+  }
+
   function hablar(textoFonetico) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
@@ -246,6 +340,7 @@
   }
 
   function procesarConsulta(texto, esInicioAutomatico = false) {
+    hablar(resp.fullSpeechText, esInicioAutomatico);
     if (!esInicioAutomatico && /(activar.*licencia|pagar restante|ir a pago|pasarela|pagar ahora|instalar.*ahora)/i.test(texto)) {
       irACheckout();
       return;
@@ -289,7 +384,7 @@
     detenerEscucha();
     detenerReplay();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-Usa el código con precaución.
+
 const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
 if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
 else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
