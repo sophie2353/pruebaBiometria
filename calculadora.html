@@ -65,7 +65,7 @@
       border: 1px solid var(--card-border, #333); cursor: pointer;
     }
 
-    /* RENDER DE FALLOS DETECTADOS EN LA WEB */
+    /* RENDER DE FALLOS REALES DETECTADOS EN LA WEB */
     .scan-box {
       padding: 14px; border-radius: 14px; background: rgba(0,0,0,0.55);
       border: 1px solid var(--card-border, #2e2e2e);
@@ -80,8 +80,12 @@
       font-size: 0.7rem; padding: 3px 8px; border-radius: 999px; font-weight: 700;
       background: rgba(255, 59, 92, 0.16); color: #ff6b84; border: 1px solid rgba(255, 59, 92, 0.4);
     }
+    .findings-list {
+      margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 5px;
+      font-size: 0.77rem; color: #e4e4e7; line-height: 1.4;
+    }
 
-    /* BLOQUE DE PÉRDIDAS CON BLUR + CANDADO ($450) */
+    /* BLOQUE DE PÉRDIDAS + COMPARATIVA CON BLUR ($450) */
     .loss-wrap { position: relative; border-radius: 16px; overflow: hidden; }
     .result-grid {
       display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
@@ -95,12 +99,27 @@
       border: 1px solid var(--card-border, #333);
     }
     .res-box span { display: block; font-size: 0.72rem; color: var(--sub, #a1a1aa); margin-bottom: 4px; }
-    .res-box strong { font-size: 1.2rem; }
-    .res-box.full { grid-column: 1 / -1; text-align: center; }
+    .res-box strong { font-size: 1.15rem; }
+    .res-box.full { grid-column: 1 / -1; }
+    .res-box.center { text-align: center; }
+
+    .compare-box {
+      grid-column: 1 / -1; padding: 14px; border-radius: 14px;
+      display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; line-height: 1.45;
+    }
+    .compare-box.manual {
+      background: rgba(255, 59, 92, 0.08); border: 1px solid rgba(255, 59, 92, 0.35);
+    }
+    .compare-box.seryx {
+      background: rgba(192, 132, 252, 0.1); border: 1px solid rgba(192, 132, 252, 0.45);
+    }
+    .compare-title {
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase;
+    }
 
     .lock-overlay {
       position: absolute; inset: 0; z-index: 5;
-      background: rgba(8, 4, 16, 0.72); backdrop-filter: blur(4px);
+      background: rgba(8, 4, 16, 0.74); backdrop-filter: blur(4px);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 10px; padding: 18px; text-align: center;
       border: 1px solid rgba(192, 132, 252, 0.45); border-radius: 16px;
@@ -111,6 +130,7 @@
     button.action {
       width: 100%; padding: 14px; border-radius: 14px; font-size: 0.88rem; font-weight: 800; cursor: pointer;
     }
+    button.action:disabled { opacity: 0.65; cursor: wait; }
     .btn-white { background: #fff; color: #000; border: none; }
     .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -136,7 +156,7 @@
       <div class="progress-wrap"><div id="calc-progress" class="progress-fill"></div></div>
 
       <h2 id="step-question">¿Cuál es el enlace de tu sitio web?</h2>
-      <p id="step-sub">Revisaremos botones, secciones y formularios para proyectar tu fuga real.</p>
+      <p id="step-sub">Escanearemos en vivo botones, formularios y carga móvil para medir tu fuga real.</p>
 
       <div class="voice-input-row">
         <input type="text" id="calc-input" placeholder="Ej. https://tuempresa.com" autocomplete="off" />
@@ -165,31 +185,43 @@
       </div>
       <p id="r-site-label">Web analizada: —</p>
 
-      <!-- RENDER DE PROBLEMAS DETECTADOS (BOTONES, SECCIONES, FORMULARIOS) -->
+      <!-- RENDER REAL DE PROBLEMAS DETECTADOS EN LA URL -->
       <div class="scan-box">
         <div class="scan-row">
-          <span>Botones de acción / Checkout</span>
-          <span id="scan-buttons" class="scan-tag">3 puntos de fricción</span>
+          <span>Botones / Enlaces sin destino</span>
+          <span id="scan-buttons" class="scan-tag">Analizando...</span>
         </div>
         <div class="scan-row">
-          <span>Formularios de captura</span>
-          <span id="scan-forms" class="scan-tag">Abandono >70%</span>
+          <span>Campos en formulario / Fricción</span>
+          <span id="scan-forms" class="scan-tag">Analizando...</span>
         </div>
         <div class="scan-row">
-          <span>Secciones / Vista móvil</span>
-          <span id="scan-sections" class="scan-tag">Fuga silenciosa</span>
+          <span>Velocidad y estructura móvil</span>
+          <span id="scan-sections" class="scan-tag">Analizando...</span>
         </div>
+        <ul id="scan-findings-list" class="findings-list"></ul>
       </div>
 
-      <!-- PÉRDIDAS TAPADAS HASTA PAGAR $450 -->
+      <!-- PÉRDIDAS + COMPARATIVA EQUIPO VS SERYX (TAPADAS HASTA PAGAR $450) -->
       <div class="loss-wrap">
         <div id="loss-grid" class="result-grid blurred">
           <div class="res-box"><span>Pérdida Mensual</span><strong id="r-monthly-loss">$0</strong></div>
           <div class="res-box"><span>Pérdida Anual</span><strong id="r-annual-loss">$0</strong></div>
           <div class="res-box"><span>Clientes Perdidos / Mes</span><strong id="r-lost-clients">0</strong></div>
-          <div class="res-box"><span>Personal p/ cubrirlo</span><strong id="r-staff-needed">0 personas</strong></div>
-          <div class="res-box full">
-            <span>SERYX resuelve esto (100% acreditable si activas en 7 días)</span>
+          <div class="res-box"><span>Personal Extra Manual</span><strong id="r-staff-needed">+0 personas</strong></div>
+
+          <div class="compare-box manual">
+            <span class="compare-title" style="color:#ff6b84;">✕ Escalar con Equipo Normal (Manual)</span>
+            <div id="cmp-manual-text">Pierdes ventas cada mes y contratar más personal sube tu nómina sin evitar que quienes pasan del 70% se vayan en silencio.</div>
+          </div>
+
+          <div class="compare-box seryx">
+            <span class="compare-title" style="color:#d8b4fe;">✓ Escalar con SERYX</span>
+            <div id="cmp-seryx-text">Avisa el error al instante a tu equipo actual (0 contrataciones extra), rastrea a quienes llegan más lejos del 70% y les notifica por correo o Push al corregirlo para que regresen a comprar.</div>
+          </div>
+
+          <div class="res-box full center">
+            <span>Retorno Directo (100% acreditable si activas en 7 días)</span>
             <strong id="r-seryx-roi">Recuperación estimada desde el mes 1</strong>
           </div>
         </div>
@@ -197,12 +229,12 @@
         <!-- OVERLAY DE BLOQUEO $450 -->
         <div id="lock-overlay" class="lock-overlay">
           <strong>Diagnóstico Completo Bloqueado</strong>
-          <small>Desbloquea tu fuga exacta mensual, anual y reporte técnico de botones, secciones y formularios (100% acreditable a SERYX).</small>
+          <small>Desbloquea tu fuga exacta mensual, anual, costo comparativo frente a contratar personal y el plan técnico de corrección (100% acreditable a SERYX).</small>
           <button type="button" id="btn-unlock-450" class="action btn-white" style="padding:12px;">
             Ver Resultados Reales por $450 ➔
           </button>
           <button type="button" id="btn-admin-preview" class="btn-outline hidden" style="padding:7px 12px; border-radius:10px; font-size:0.74rem; cursor:pointer;">
-            👁️ Vista Admin (Desbloquear Prueba)
+            Vista Admin (Desbloquear Prueba)
           </button>
         </div>
       </div>
@@ -210,7 +242,7 @@
       <!-- ACCIONES TRAS DESBLOQUEAR ($450 PAGADO) -->
       <div id="unlocked-actions" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
         <p style="color:#fff; font-weight:700; text-align:center;">
-          SERYX resuelve esto automáticamente instalando su API y recuperando a cada visitante que abandona.
+          SERYX detecta cada error a tiempo, avisa a tu equipo y notifica por correo o Push a quienes pasaron del 70% para rescatar la venta.
         </p>
         <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">
           Consultar con Agente cómo se resuelve ➔
