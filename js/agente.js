@@ -1,6 +1,6 @@
 /**
  * SERYX - Motor del Agente en Vivo (js/agente.js)
- * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB de fuga web + Voz anti-freeze.
+ * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB de fuga web + Voz TTS Natural + Cierre Progresivo.
  */
 (() => {
   const orb = document.getElementById('agent-orb');
@@ -57,18 +57,23 @@
     replayTimers.push(tLoad);
   }
 
-  function escribirSubtitulo(pregunta, respuesta) {
+  function escribirSubtitulo(pregunta, respuestaVisual) {
     if (!captionsBox || !captionAgent) return;
     clearInterval(typeTimer);
     captionsBox.classList.remove('hidden');
-    captionUser.textContent = `Tú: "${pregunta}"`;
+    if (pregunta) {
+      captionUser.textContent = `Tú: "${pregunta}"`;
+      captionUser.classList.remove('hidden');
+    } else {
+      captionUser.classList.add('hidden');
+    }
     captionAgent.textContent = '';
 
     let i = 0;
     typeTimer = setInterval(() => {
-      captionAgent.textContent += respuesta.charAt(i);
+      captionAgent.textContent += respuestaVisual.charAt(i);
       i++;
-      if (i >= respuesta.length) clearInterval(typeTimer);
+      if (i >= respuestaVisual.length) clearInterval(typeTimer);
     }, 18);
   }
 
@@ -177,11 +182,11 @@
     }
   }
 
-  function hablar(texto) {
+  function hablar(textoFonetico) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
 
-    const utter = new SpeechSynthesisUtterance(texto);
+    const utter = new SpeechSynthesisUtterance(textoFonetico);
     utter.lang = 'es-ES';
     utter.rate = 1.05;
 
@@ -200,53 +205,67 @@
     window.speechSynthesis.speak(utter);
   }
 
-  function renderQuickReplies(isCta = false) {
-    const payTarget = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+  function irACheckout() {
+    detenerEscucha();
+    detenerReplay();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    window.location.href = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+  }
+
+  // Renderiza dinámicamente las opciones estratégicas que devuelve SERYX_BRAIN
+  function renderQuickReplies(options = [], showPayButton = false) {
+    if (!quickEl) return;
     const payLabel = yaPago450 ? 'Pagar Restante ($1,050) e Instalar API ➔' : 'Activar SERYX Ahora ($1,500) ➔';
 
-    if (isCta) {
-      quickEl.innerHTML = `
-        <button type="button" class="chip-btn cta" data-go="${payTarget}">${payLabel}</button>
-        <button type="button" class="chip-btn" data-q="¿Cómo se instala la API y cómo avisa a mi equipo?">API y Alertas</button>
-        <button type="button" class="chip-btn" data-q="¿Por qué no hacerlo con mi equipo actual?">Mi equipo actual</button>
-      `;
-    } else {
-      const opciones = [
-        '¿Cuánto estoy perdiendo y qué pasa con mi equipo?',
-        '¿Cómo se instala la API y cómo recupera leads?',
-        '¿Cuánto falta por pagar si ya pagué 450?',
-        '¿Mis datos están aislados y seguros?'
-      ];
-      quickEl.innerHTML = opciones.map((op) => `<button type="button" class="chip-btn" data-q="${op}">${op}</button>`).join('');
+    let html = '';
+
+    // 1. Pintar las opciones tácticas generadas por el cerebro
+    if (Array.isArray(options) && options.length > 0) {
+      html += options.map((opt) => {
+        const esCheckout = opt.action === 'checkout';
+        return `<button type="button" class="chip-btn ${esCheckout ? 'cta' : ''}" data-action="${opt.action || 'ask'}" data-q="${opt.label}">${opt.label}</button>`;
+      }).join('');
     }
+
+    // 2. El botón directo de pago SOLO aparece cuando el cierre progresivo lo habilita
+    if (showPayButton) {
+      html += `<button type="button" class="chip-btn cta" data-action="checkout">${payLabel}</button>`;
+    }
+
+    quickEl.innerHTML = html;
 
     quickEl.querySelectorAll('.chip-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (btn.dataset.go) { window.location.href = btn.dataset.go; return; }
+        if (btn.dataset.action === 'checkout') {
+          irACheckout();
+          return;
+        }
         procesarConsulta(btn.dataset.q);
       });
     });
   }
 
-  function procesarConsulta(texto) {
-    if (/(activar.*licencia|pagar restante|ir a pago|pasarela|pagar ahora|instalar.*ahora)/i.test(texto)) {
-      detenerEscucha();
-      detenerReplay();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      window.location.href = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+  function procesarConsulta(texto, esInicioAutomatico = false) {
+    if (!esInicioAutomatico && /(activar.*licencia|pagar restante|ir a pago|pasarela|pagar ahora|instalar.*ahora)/i.test(texto)) {
+      irACheckout();
       return;
     }
 
-    consultaCount++;
+    // Pasamos el contador actual (0 en el primer arranque) y luego incrementamos
     const resp = window.SERYX_BRAIN.responder(texto, calcData, consultaCount);
+    if (!esInicioAutomatico) consultaCount++;
 
     if (resp.showReplay && calcData) iniciarReplay(calcData);
     else detenerReplay();
 
-    const fullText = `${resp.answer} ${resp.closing || ''}`.trim();
-    escribirSubtitulo(texto, fullText);
-    renderQuickReplies(Boolean(resp.cta));
-    hablar(fullText);
+    // Pantalla recibe números/marca real ($1,500 / SERYX)
+    escribirSubtitulo(esInicioAutomatico ? '' : texto, resp.fullVisualText);
+
+    // Botones progresivos según etapa
+    renderQuickReplies(resp.options, Boolean(resp.showPayButton));
+
+    // Voz recibe texto fonético limpio (mil quinientos dólares / SERICS)
+    hablar(resp.fullSpeechText);
   }
 
   btnMic?.addEventListener('click', iniciarEscucha);
@@ -270,17 +289,22 @@
     detenerEscucha();
     detenerReplay();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
-    if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
-    else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
-    else window.location.href = '/calculadora.html';
-  });
-
-  if (calcData) {
-    iniciarReplay(calcData);
-    renderQuickReplies(true);
-    stateEl.textContent = `Diagnóstico de ${calcData.website} cargado`;
-  } else {
-    renderQuickReplies(false);
-  }
+Usa el código con precaución.
+const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
+else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
+else window.location.href = '/calculadora.html';
+});
+// Arranque inicial: Si hay resultados de calculadora, inicia Etapa 1 (Gancho sin botón de pago aún)
+if (calcData) {
+iniciarReplay(calcData);
+stateEl.textContent = Diagnóstico de ${calcData.website} cargado;
+procesarConsulta('calcular perdidas resultados', true);
+} else {
+renderQuickReplies([
+{ label: '¿Cuánto estoy perdiendo y qué pasa con mi equipo?', action: 'ask' },
+{ label: '¿Cómo se instala la API y cómo recupera leads?', action: 'ask' },
+{ label: '¿Cómo funcionan los cupos y precios?', action: 'ask' }
+], false);
+}
 })();
