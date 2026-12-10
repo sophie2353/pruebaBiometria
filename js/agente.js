@@ -275,30 +275,7 @@
       }, 450);
     }
   }
-
-  function hablar(textoFonetico) {
-    if (!voiceEnabled || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-
-    const utter = new SpeechSynthesisUtterance(textoFonetico);
-    utter.lang = 'es-ES';
-    utter.rate = 1.05;
-
-    utter.onstart = () => {
-      orb.classList.add('speaking');
-      stateEl.textContent = 'Agente respondiendo...';
-    };
-    utter.onend = () => {
-      orb.classList.remove('speaking');
-      stateEl.textContent = 'Conectado • Esperando respuesta';
-      if (autoListenEnabled) {
-        setTimeout(() => { if (!isListening) iniciarEscucha(); }, 350);
-      }
-    };
-
-    window.speechSynthesis.speak(utter);
-  }
-
+  
   function irACheckout() {
     detenerEscucha();
     detenerReplay();
