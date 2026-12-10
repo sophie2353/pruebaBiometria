@@ -235,6 +235,7 @@
       audioUnlocked = true;
       pendingSpeech = null;
       orb?.classList.add('speaking');
+      stateEl?.classList.remove('audio-locked');
       if (stateEl) stateEl.textContent = 'Agente respondiendo...';
 
       // Evita que Chrome corte audios largos (como el análisis profundo) a los 15s
@@ -261,6 +262,7 @@
       // Si falló por bloqueo de autoplay, avisamos sutilmente para que toque
       if (esAutoplayInicial && !inicioConfirmado && stateEl) {
         stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
+        stateEl.classList.add('audio-locked');
       }
     };
 
