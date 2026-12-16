@@ -29,8 +29,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icon.jpg',
-      badge: '/icon.jpg',
+      icon: '/seryx.jpg',
+      badge: '/seryx.jpg',
       vibrate: [250, 100, 250],
       silent: false,
       tag: data.tag || `s1-${Date.now()}`,
