@@ -13,7 +13,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       padding: 18px 16px 48px; display: flex; flex-direction: column; align-items: center;
     }
-    .shell { width: 100%; max-width: 490px; display: flex; flex-direction: column; gap: 16px; }
+    .shell { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; justify-content: space-between; align-items: center;
       padding: 12px 16px; border-radius: 16px; background: #0a0a0a; border: 1px solid #262626;
@@ -24,12 +24,12 @@
       display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem;
     }
     .badge {
-      font-size: 0.72rem; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid #fff; font-weight: 700;
+      font-size: 0.7rem; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid #fff; font-weight: 700; white-space: nowrap;
     }
     .card {
-      padding: 22px; border-radius: 20px; background: #0a0a0a; border: 1px solid #262626;
-      display: flex; flex-direction: column; gap: 15px;
+      padding: 20px; border-radius: 20px; background: #0a0a0a; border: 1px solid #262626;
+      display: flex; flex-direction: column; gap: 14px;
     }
     .progress-wrap {
       width: 100%; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden;
@@ -38,8 +38,8 @@
       height: 100%; width: 20%; background: var(--accent, #c084fc);
       box-shadow: 0 0 12px var(--accent, #c084fc); transition: width 0.3s ease;
     }
-    h2 { margin: 0; font-size: 1.15rem; line-height: 1.35; }
-    p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
+    h2 { margin: 0; font-size: 1.12rem; line-height: 1.35; }
+    p { margin: 0; font-size: 0.83rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
 
     .voice-input-row { display: flex; gap: 10px; align-items: center; }
     .voice-input-row input {
@@ -65,24 +65,80 @@
       border: 1px solid var(--card-border, #333); cursor: pointer;
     }
 
-    /* RENDER DE FALLOS REALES DETECTADOS EN LA WEB */
+    /* BANNER REDIRECCIÓN AUTOMÁTICA SUPERVISOR */
+    .staff-banner {
+      padding: 12px 14px; border-radius: 14px;
+      background: rgba(168, 85, 247, 0.14); border: 1px solid rgba(192, 132, 252, 0.5);
+      display: flex; flex-direction: column; gap: 8px; font-size: 0.8rem; line-height: 1.4;
+    }
+    .staff-banner strong { color: #e9d5ff; }
+    .staff-banner-actions { display: flex; gap: 8px; }
+    .mini-btn {
+      padding: 7px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 700;
+      background: #141418; color: #fff; border: 1px solid #3f3f46; cursor: pointer;
+    }
+    .mini-btn.white { background: #fff; color: #000; border-color: #fff; }
+
+    /* BARRAS DE AVANCE VS. SALIDA */
+    .funnel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .funnel-box {
+      padding: 12px; border-radius: 13px; background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 6px;
+    }
+    .funnel-box.exit { border-color: rgba(255, 59, 92, 0.35); background: rgba(255, 59, 92, 0.06); }
+    .funnel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .funnel-head span { font-size: 0.7rem; color: var(--sub, #a1a1aa); }
+    .funnel-head strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+    .funnel-box.exit .funnel-head strong { color: #ff6b84; }
+    .meter-bg { width: 100%; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; border-radius: 99px; transition: width 0.45s ease; }
+    .meter-fill.adv { background: linear-gradient(90deg, #a855f7, #c084fc); }
+    .meter-fill.exit { background: linear-gradient(90deg, #fb7185, #ff3b5c); }
+
+    /* RENDER DE FALLOS REALES DETALLADOS */
     .scan-box {
       padding: 14px; border-radius: 14px; background: rgba(0,0,0,0.55);
       border: 1px solid var(--card-border, #2e2e2e);
-      display: flex; flex-direction: column; gap: 8px;
+      display: flex; flex-direction: column; gap: 10px;
     }
+    .scan-note {
+      padding: 8px 10px; border-radius: 9px; font-size: 0.74rem; line-height: 1.35;
+      background: rgba(250, 204, 21, 0.1); border: 1px solid rgba(250, 204, 21, 0.35); color: #fde68a;
+    }
+    .scan-section {
+      padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.07);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .scan-section:last-child { border-bottom: none; padding-bottom: 0; }
     .scan-row {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 0.8rem; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem;
     }
-    .scan-row:last-child { border-bottom: none; padding-bottom: 0; }
     .scan-tag {
-      font-size: 0.7rem; padding: 3px 8px; border-radius: 999px; font-weight: 700;
+      font-size: 0.69rem; padding: 3px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap;
       background: rgba(255, 59, 92, 0.16); color: #ff6b84; border: 1px solid rgba(255, 59, 92, 0.4);
     }
+    .scan-tag.ok {
+      background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.4);
+    }
+    .scan-tag.warn {
+      background: rgba(250, 204, 21, 0.14); color: #fde047; border-color: rgba(250, 204, 21, 0.4);
+    }
+    .detail-list {
+      margin: 0; padding: 0; list-style: none;
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: 165px; overflow-y: auto;
+    }
+    .detail-item {
+      padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07); font-size: 0.74rem; line-height: 1.38; color: #e4e4e7;
+      word-break: break-word;
+    }
+    .detail-item strong { color: #fff; }
+    .detail-item small { display: block; color: var(--sub, #a1a1aa); font-size: 0.7rem; margin-top: 2px; }
+    .detail-empty { font-size: 0.73rem; color: #86efac; padding: 2px 0; }
     .findings-list {
-      margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 5px;
-      font-size: 0.77rem; color: #e4e4e7; line-height: 1.4;
+      margin: 2px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px;
+      font-size: 0.75rem; color: #e4e4e7; line-height: 1.38;
     }
 
     /* BLOQUE DE PÉRDIDAS + COMPARATIVA CON BLUR ($450) */
@@ -99,7 +155,7 @@
       border: 1px solid var(--card-border, #333);
     }
     .res-box span { display: block; font-size: 0.72rem; color: var(--sub, #a1a1aa); margin-bottom: 4px; }
-    .res-box strong { font-size: 1.15rem; }
+    .res-box strong { font-size: 1.12rem; }
     .res-box.full { grid-column: 1 / -1; }
     .res-box.center { text-align: center; }
 
@@ -177,38 +233,97 @@
       </div>
     </section>
 
-    <!-- PANTALLA DE RESULTADOS (BLOQUEADA $450 -> DESBLOQUEADA) -->
+    <!-- PANTALLA DE RESULTADOS -->
     <section id="calc-results" class="card hidden">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <h2>Diagnóstico Web SERYX</h2>
         <span id="audit-badge" class="badge">VISTA PREVIA</span>
       </div>
       <p id="r-site-label">Web analizada: —</p>
 
-      <!-- RENDER REAL DE PROBLEMAS DETECTADOS EN LA URL -->
-      <div class="scan-box">
-        <div class="scan-row">
-          <span>Botones / Enlaces sin destino</span>
-          <span id="scan-buttons" class="scan-tag">Analizando...</span>
+      <!-- BANNER AUTOMÁTICO PARA SUPERVISOR -->
+      <div id="staff-redirect-banner" class="staff-banner hidden">
+        <strong id="staff-redirect-text">Fallo detectado • Enviando a tu panel...</strong>
+        <div class="staff-banner-actions">
+          <button type="button" id="btn-go-panel-now" class="mini-btn white">Ir al Panel ahora ➔</button>
+          <button type="button" id="btn-cancel-redirect" class="mini-btn">Quedarme aquí</button>
         </div>
-        <div class="scan-row">
-          <span>Campos en formulario / Fricción</span>
-          <span id="scan-forms" class="scan-tag">Analizando...</span>
-        </div>
-        <div class="scan-row">
-          <span>Velocidad y estructura móvil</span>
-          <span id="scan-sections" class="scan-tag">Analizando...</span>
-        </div>
-        <ul id="scan-findings-list" class="findings-list"></ul>
       </div>
 
-      <!-- PÉRDIDAS + COMPARATIVA EQUIPO VS SERYX (TAPADAS HASTA PAGAR $450) -->
+      <!-- AVANCE VS. SALIDA -->
+      <div class="funnel-grid">
+        <div class="funnel-box">
+          <div class="funnel-head">
+            <span>Avance del cliente</span>
+            <strong id="progress-pct-val">0%</strong>
+          </div>
+          <div class="meter-bg"><div id="progress-pct-bar" class="meter-fill adv"></div></div>
+          <small style="font-size:0.68rem; color:var(--sub);">Hasta dónde llega antes del fallo</small>
+        </div>
+
+        <div class="funnel-box exit">
+          <div class="funnel-head">
+            <span>Salida por fallos</span>
+            <strong id="exit-pct-val">0%</strong>
+          </div>
+          <div class="meter-bg"><div id="exit-pct-bar" class="meter-fill exit"></div></div>
+          <small style="font-size:0.68rem; color:#fda4af;">Abandono estimado por fricción</small>
+        </div>
+      </div>
+
+      <!-- DESGLOSE TÉCNICO COMPLETO -->
+      <div class="scan-box">
+        <div id="scan-status-note" class="scan-note hidden"></div>
+
+        <!-- Botones -->
+        <div class="scan-section">
+          <div class="scan-row">
+            <span>Botones / Enlaces con fallo</span>
+            <span id="scan-buttons" class="scan-tag">Analizando...</span>
+          </div>
+          <ul id="scan-buttons-detail" class="detail-list"></ul>
+        </div>
+
+        <!-- Formularios -->
+        <div class="scan-section">
+          <div class="scan-row">
+            <span>Formularios / Campos con fallo</span>
+            <span id="scan-forms" class="scan-tag">Analizando...</span>
+          </div>
+          <ul id="scan-forms-detail" class="detail-list"></ul>
+        </div>
+
+        <!-- Carga / Velocidad / Móvil -->
+        <div class="scan-section">
+          <div class="scan-row">
+            <span>Carga lenta y móvil</span>
+            <span id="scan-sections" class="scan-tag">Analizando...</span>
+          </div>
+          <ul id="scan-load-detail" class="detail-list"></ul>
+        </div>
+
+        <!-- Hallazgos resumidos -->
+        <div class="scan-section">
+          <div class="scan-row">
+            <span>Resumen técnico</span>
+            <span id="scan-total-issues" class="scan-tag warn">0 alertas</span>
+          </div>
+          <ul id="scan-findings-list" class="findings-list"></ul>
+        </div>
+      </div>
+
+      <!-- BOTÓN MANUAL SOLO PARA ADMIN (sin forzar redirección) -->
+      <button type="button" id="btn-send-to-table" class="action btn-outline hidden">
+        Agregar fallo a tabla Gmail (Admin) ➔
+      </button>
+
+      <!-- PÉRDIDAS + COMPARATIVA (BLUR $450) -->
       <div class="loss-wrap">
         <div id="loss-grid" class="result-grid blurred">
           <div class="res-box"><span>Pérdida Mensual</span><strong id="r-monthly-loss">$0</strong></div>
           <div class="res-box"><span>Pérdida Anual</span><strong id="r-annual-loss">$0</strong></div>
           <div class="res-box"><span>Clientes Perdidos / Mes</span><strong id="r-lost-clients">0</strong></div>
-          <div class="res-box"><span>Personal Extra Manual</span><strong id="r-staff-needed">+0 personas</strong></div>
+          <div class="res-box"><span>Personal Extra Manual</span><strong id="r-staff-needed">+0 pers.</strong></div>
 
           <div class="compare-box manual">
             <span class="compare-title" style="color:#ff6b84;">✕ Escalar con Equipo Normal (Manual)</span>
@@ -226,7 +341,6 @@
           </div>
         </div>
 
-        <!-- OVERLAY DE BLOQUEO $450 -->
         <div id="lock-overlay" class="lock-overlay">
           <strong>Diagnóstico Completo Bloqueado</strong>
           <small>Desbloquea tu fuga exacta mensual, anual, costo comparativo frente a contratar personal y el plan técnico de corrección (100% acreditable a SERYX).</small>
@@ -247,7 +361,7 @@
         <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">
           Consultar con Agente cómo se resuelve ➔
         </button>
-        <button type="button" onclick="window.location.href='/flujo.html?plan=SERYX_RESTANTE'" class="action btn-outline">
+        <button type="button" id="btn-goto-restante" class="action btn-outline">
           Acceder a SERYX (Pagar restante: $1,050) ➔
         </button>
       </div>
