@@ -1,7 +1,7 @@
 /**
  * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
- * Paso 1: Sitio Web (escaneo real en Render) -> Visitas -> % Compras -> Ticket -> Equipo actual
- * Muestra hallazgos reales + pérdidas tapadas ($450) + comparativa Equipo Normal vs SERYX.
+ * Desglose real de botones, formularios, cargas lentas, % avance y % salida.
+ * Auto-encola y redirige a Supervisor cuando detecta fallos reales en una web.
  */
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
@@ -50,6 +50,8 @@
   ];
 
   let currentStep = 0;
+  let redirectTimer = null;
+  let lastPayload = null;
   const answers = {};
 
   const wizardEl = document.getElementById('calc-wizard');
@@ -70,8 +72,53 @@
   const unlockedActions = document.getElementById('unlocked-actions');
   const auditBadge = document.getElementById('audit-badge');
 
+  const staffBanner = document.getElementById('staff-redirect-banner');
+  const staffBannerText = document.getElementById('staff-redirect-text');
+  const btnGoPanelNow = document.getElementById('btn-go-panel-now');
+  const btnCancelRedirect = document.getElementById('btn-cancel-redirect');
+  const btnSendToTable = document.getElementById('btn-send-to-table');
+
+  function esc(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function plural(n, singular, pluralWord) {
+    return `${n} ${n === 1 ? singular : pluralWord}`;
+  }
+
+  function clampPct(n, min = 0, max = 99) {
+    return Math.max(min, Math.min(max, Math.round(Number(n) || 0)));
+  }
+
+  function normalizeUrlKey(raw) {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .replace(/\/+$/, '');
+  }
+
   function getSesion() {
     return typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+  }
+
+  function limpiarClaveStaff() {
+    const raw = localStorage.getItem('seryx_staff_key') || '';
+    const cleaned = raw.replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '').trim();
+    return /[^\x00-\xFF]/.test(cleaned) ? '' : cleaned;
+  }
+
+  function clearRedirectTimer() {
+    if (redirectTimer) {
+      clearInterval(redirectTimer);
+      redirectTimer = null;
+    }
   }
 
   function estaDesbloqueado() {
@@ -84,6 +131,13 @@
       return true;
     }
     return localStorage.getItem('seryx_audit_unlocked') === 'true';
+  }
+
+  function appendLeadParam(basePath) {
+    const leadId = localStorage.getItem('seryx_lead_id') || '';
+    if (!leadId) return basePath;
+    const sep = basePath.includes('?') ? '&' : '?';
+    return `${basePath}${sep}leadId=${encodeURIComponent(leadId)}`;
   }
 
   function aplicarEstadoBloqueo(desbloqueado) {
@@ -103,6 +157,142 @@
         document.getElementById('btn-admin-preview')?.classList.remove('hidden');
       }
     }
+  }
+
+  // Convierte cualquier respuesta (actual o futura de /api/audit/scan) a un esquema detallado consistente
+  function construirDetalleAuditoria(scan) {
+    const m = scan.metrics || {};
+    const d = scan.details || {};
+    const findings = Array.isArray(scan.findings) ? scan.findings : [];
+
+    const brokenButtonsList = Array.isArray(d.brokenButtonsList)
+      ? d.brokenButtonsList
+      : (Array.isArray(scan.brokenButtonsList) ? scan.brokenButtonsList : []);
+
+    const formIssuesList = Array.isArray(d.formIssuesList)
+      ? d.formIssuesList
+      : (Array.isArray(scan.formIssuesList) ? scan.formIssuesList : []);
+
+    const slowResourcesList = Array.isArray(d.slowResourcesList)
+      ? d.slowResourcesList
+      : (Array.isArray(scan.slowResourcesList) ? scan.slowResourcesList : []);
+
+    const brokenButtons = Number.isFinite(Number(m.brokenButtons))
+      ? Number(m.brokenButtons)
+      : brokenButtonsList.length;
+
+    const formFields = Number(m.formFields) || 0;
+    const mobileIssues = Number(m.mobileIssues) || 0;
+    const ttfbMs = Number(m.ttfbMs) || 0;
+    const leakRate = Number(m.leakRate) || 0;
+
+    // Respaldo descriptivo si el backend aún no manda los arrays detallados
+    const btnItems = brokenButtonsList.length
+      ? brokenButtonsList
+      : (brokenButtons > 0
+        ? [{ label: `${brokenButtons} botón(es)/enlace(s) sin destino o con href="#"`, reason: 'Actualiza el backend de escaneo para ver el texto exacto de cada botón.' }]
+        : []);
+
+    const formItems = formIssuesList.length
+      ? formIssuesList
+      : (formFields >= 5
+        ? [{ label: `Formulario con ${formFields} campos`, reason: 'Demasiados campos aumentan el abandono en móvil.' }]
+        : []);
+
+    const loadItems = slowResourcesList.slice();
+    if (ttfbMs >= 1500 && !loadItems.length) {
+      loadItems.push({ label: `Respuesta inicial lenta (${(ttfbMs / 1000).toFixed(1)}s)`, reason: 'Supera el umbral recomendado de 1.5s.' });
+    }
+    if (mobileIssues > 0) {
+      loadItems.push({ label: `${plural(mobileIssues, 'alerta', 'alertas')} de estructura móvil`, reason: 'Afecta lectura o clics en pantallas pequeñas.' });
+    }
+
+    const slowLoad = ttfbMs >= 1500 || slowResourcesList.length > 0;
+    const hasFailures =
+      brokenButtons > 0 ||
+      formIssuesList.length > 0 ||
+      formFields >= 5 ||
+      mobileIssues > 0 ||
+      slowLoad;
+
+    // Porcentaje estimado de salida por fallos (exitPct) y hasta dónde avanza el cliente (progressPct)
+    let exitPct = Number(m.exitPct);
+    if (!Number.isFinite(exitPct) || exitPct <= 0) {
+      const calcLeak = leakRate > 0
+        ? Math.round(leakRate * 100)
+        : (brokenButtons * 7) + (formFields >= 5 ? 16 : formIssuesList.length * 8) + (slowLoad ? 12 : 0) + (mobileIssues * 6);
+      exitPct = hasFailures ? clampPct(calcLeak, 8, 82) : 0;
+    } else {
+      exitPct = clampPct(exitPct, 0, 95);
+    }
+
+    let progressPct = Number(m.progressPct);
+    if (!Number.isFinite(progressPct) || progressPct <= 0) {
+      if (!hasFailures) {
+        progressPct = 100;
+      } else if (slowLoad && brokenButtons === 0 && formItems.length === 0) {
+        progressPct = 28; // Se caen temprano por carga lenta
+      } else if (brokenButtons > 0 && formItems.length === 0) {
+        progressPct = 55; // Avanzan a mitad del recorrido y topan con botón muerto
+      } else if (formItems.length > 0) {
+        progressPct = 74; // Llegan al formulario final y abandonan ahí
+      } else {
+        progressPct = 65;
+      }
+      if (slowLoad && formItems.length > 0) progressPct = Math.max(40, progressPct - 18);
+    } else {
+      progressPct = clampPct(progressPct, 5, 100);
+    }
+
+    const summaryParts = [];
+    if (brokenButtons > 0) summaryParts.push(`${plural(brokenButtons, 'botón/enlace', 'botones/enlaces')} sin destino`);
+    if (formItems.length > 0) {
+      summaryParts.push(formIssuesList.length ? `${plural(formIssuesList.length, 'fallo', 'fallos')} en formulario` : `formulario con ${formFields} campos`);
+    }
+    if (ttfbMs >= 1500) summaryParts.push(`carga lenta (${(ttfbMs / 1000).toFixed(1)}s)`);
+    else if (slowResourcesList.length > 0) summaryParts.push(`${plural(slowResourcesList.length, 'recurso lento', 'recursos lentos')}`);
+    if (mobileIssues > 0) summaryParts.push(`${plural(mobileIssues, 'alerta móvil', 'alertas móviles')}`);
+
+    const totalAlerts = brokenButtons + formItems.length + loadItems.length;
+    const auditSummary = summaryParts.length
+      ? summaryParts.join(', ')
+      : (findings[0] || 'Sin fallos críticos detectados en esta pasada.');
+
+    return {
+      brokenButtons,
+      formFields,
+      mobileIssues,
+      ttfbMs,
+      slowLoad,
+      hasFailures,
+      totalAlerts,
+      progressPct,
+      exitPct,
+      auditSummary,
+      findings,
+      auditDetails: {
+        brokenButtons: btnItems,
+        formIssues: formItems,
+        slowLoad,
+        slowResources: loadItems
+      }
+    };
+  }
+
+  function formatItemHtml(item) {
+    if (typeof item === 'string') return `<li class="detail-item">${esc(item)}</li>`;
+    const title = item.label || item.text || item.name || item.selector || item.form || 'Elemento detectado';
+    const meta = [item.reason || item.issue || item.detail || '', item.href || item.url || '', item.durationMs ? `${(item.durationMs / 1000).toFixed(1)}s` : '']
+      .filter(Boolean)
+      .join(' • ');
+    return `<li class="detail-item"><strong>${esc(title)}</strong>${meta ? `<small>${esc(meta)}</small>` : ''}</li>`;
+  }
+
+  function setTag(el, text, variant) {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('ok', 'warn');
+    if (variant) el.classList.add(variant);
   }
 
   function renderStep() {
@@ -140,41 +330,189 @@
   }
 
   function pintarResultados(payload) {
-    document.getElementById('r-site-label').textContent = `Web analizada: ${payload.scannedUrl || payload.website}`;
-    document.getElementById('scan-buttons').textContent = `${payload.brokenButtons} detectados`;
-    document.getElementById('scan-forms').textContent = payload.formFields
-      ? `${payload.formFields} campos (${Math.round(payload.leakRate * 100)}% fuga)`
-      : `${Math.round(payload.leakRate * 100)}% fuga estimada`;
-    document.getElementById('scan-sections').textContent = payload.ttfbMs
-      ? `${(payload.ttfbMs / 1000).toFixed(1)}s carga • ${payload.mobileIssues} alertas`
-      : `${payload.mobileIssues} alertas móvil`;
+    lastPayload = payload;
+    const d = payload.auditDetails || {};
+    const btnItems = Array.isArray(d.brokenButtons) ? d.brokenButtons : [];
+    const formItems = Array.isArray(d.formIssues) ? d.formIssues : [];
+    const loadItems = Array.isArray(d.slowResources) ? d.slowResources : [];
 
-    const findingsList = document.getElementById('scan-findings-list');
-    if (findingsList) {
-      const items = Array.isArray(payload.findings) && payload.findings.length
-        ? payload.findings
-        : ['Fricción en embudo de captura y falta de alertas de error en vivo.'];
-      findingsList.innerHTML = items.map((f) => `<li>${f}</li>`).join('');
+    document.getElementById('r-site-label').textContent = `Web analizada: ${payload.scannedUrl || payload.website}`;
+
+    // Barras de Avance vs. Salida
+    const progressPct = clampPct(payload.progressPct ?? 100, 0, 100);
+    const exitPct = clampPct(payload.exitPct ?? Math.round((payload.leakRate || 0) * 100), 0, 95);
+    document.getElementById('progress-pct-val').textContent = `${progressPct}%`;
+    document.getElementById('progress-pct-bar').style.width = `${progressPct}%`;
+    document.getElementById('exit-pct-val').textContent = `${exitPct}%`;
+    document.getElementById('exit-pct-bar').style.width = `${exitPct}%`;
+
+    // Aviso si el escáner cayó en fallback offline
+    const noteEl = document.getElementById('scan-status-note');
+    if (noteEl) {
+      if (payload.isFallback) {
+        noteEl.textContent = 'No se pudo completar el escaneo en vivo (servidor despertando o web bloqueada). Estas cifras son estimación base y NO se agregaron a tu tabla.';
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
     }
 
+    // 1. Botones
+    setTag(
+      document.getElementById('scan-buttons'),
+      `${payload.brokenButtons} detectados`,
+      payload.brokenButtons > 0 ? '' : 'ok'
+    );
+    document.getElementById('scan-buttons-detail').innerHTML = btnItems.length
+      ? btnItems.map(formatItemHtml).join('')
+      : '<li class="detail-empty">✓ Sin botones ni enlaces rotos detectados en la vista inicial.</li>';
+
+    // 2. Formularios
+    setTag(
+      document.getElementById('scan-forms'),
+      formItems.length
+        ? `${plural(formItems.length, 'fallo', 'fallos')} • ${payload.formFields} campos`
+        : `${payload.formFields} campos`,
+      formItems.length > 0 ? '' : 'ok'
+    );
+    document.getElementById('scan-forms-detail').innerHTML = formItems.length
+      ? formItems.map(formatItemHtml).join('')
+      : '<li class="detail-empty">✓ Sin fricciones críticas detectadas en formularios.</li>';
+
+    // 3. Carga lenta / móvil
+    const loadLabel = payload.ttfbMs
+      ? `${(payload.ttfbMs / 1000).toFixed(1)}s carga • ${plural(payload.mobileIssues, 'alerta', 'alertas')}`
+      : `${plural(payload.mobileIssues, 'alerta móvil', 'alertas móviles')}`;
+    setTag(
+      document.getElementById('scan-sections'),
+      loadLabel,
+      (payload.ttfbMs >= 1500 || payload.mobileIssues > 0 || loadItems.length > 0) ? (payload.ttfbMs >= 2500 ? '' : 'warn') : 'ok'
+    );
+    document.getElementById('scan-load-detail').innerHTML = loadItems.length
+      ? loadItems.map(formatItemHtml).join('')
+      : '<li class="detail-empty">✓ Velocidad inicial y estructura móvil dentro de rango.</li>';
+
+    // 4. Resumen técnico
+    const totalAlerts = Number(payload.totalAlerts) || (payload.brokenButtons + formItems.length + loadItems.length);
+    setTag(
+      document.getElementById('scan-total-issues'),
+      plural(totalAlerts, 'alerta', 'alertas'),
+      totalAlerts > 0 ? 'warn' : 'ok'
+    );
+    const findingsList = document.getElementById('scan-findings-list');
+    const items = Array.isArray(payload.findings) && payload.findings.length
+      ? payload.findings
+      : [payload.auditSummary || 'Sin hallazgos adicionales registrados.'];
+    findingsList.innerHTML = items.map((f) => `<li>${esc(f)}</li>`).join('');
+
+    // 5. Bloque financiero + comparativa
     document.getElementById('r-monthly-loss').textContent = `$${payload.monthlyLoss.toLocaleString()}/mes`;
     document.getElementById('r-annual-loss').textContent = `$${payload.annualLoss.toLocaleString()}/año`;
-    document.getElementById('r-lost-clients').textContent = `${payload.lostClientsMonth} clientes`;
+    document.getElementById('r-lost-clients').textContent = plural(payload.lostClientsMonth, 'cliente', 'clientes');
     document.getElementById('r-staff-needed').textContent =
       `+${payload.extraStaffNeeded} pers. ($${payload.manualStaffMonthlyCost.toLocaleString()}/mes)`;
 
     document.getElementById('cmp-manual-text').innerHTML =
-      `Pierdes <strong>$${payload.monthlyLoss.toLocaleString()}/mes</strong> por errores sin aviso. Cubrirlo manualmente obliga a contratar <strong>+${payload.extraStaffNeeded} personas</strong> ($${payload.manualStaffMonthlyCost.toLocaleString()}/mes extra en nómina = <strong>$${payload.totalManualDrain.toLocaleString()}/mes</strong> de impacto) y aun así <strong>sigues perdiendo ventas</strong> porque quienes llegan >70% se van sin seguimiento.`;
+      `Pierdes <strong>$${payload.monthlyLoss.toLocaleString()}/mes</strong> por errores sin aviso. Cubrirlo manualmente obliga a contratar <strong>+${plural(payload.extraStaffNeeded, 'persona', 'personas')}</strong> ($${payload.manualStaffMonthlyCost.toLocaleString()}/mes extra en nómina = <strong>$${payload.totalManualDrain.toLocaleString()}/mes</strong> de impacto) y aun así <strong>sigues perdiendo ventas</strong> porque quienes llegan &gt;${progressPct}% se van sin seguimiento.`;
 
     document.getElementById('cmp-seryx-text').innerHTML =
       `<strong>0 contrataciones extra</strong> (tu equipo de ${payload.teamSize} no colapsa). SERYX alerta el error al instante a tu equipo, detecta a cada visitante que pasó del <strong>70%</strong> y le avisa por <strong>correo o notificación Push</strong> apenas se corrige para que regrese a comprar.`;
 
     document.getElementById('r-seryx-roi').textContent =
-      `Recuperando solo ${payload.breakEvenClients} cliente(s) al mes, SERYX ya se pagó solo`;
+      `Recuperando solo ${plural(payload.breakEvenClients, 'cliente', 'clientes')} al mes, SERYX ya se pagó solo`;
 
     wizardEl.classList.add('hidden');
     resultsEl.classList.remove('hidden');
     aplicarEstadoBloqueo(estaDesbloqueado());
+  }
+
+  // Guarda la web con fallo en la tabla del rol (localStorage + intenta backend si ya existe la ruta)
+  async function registrarFalloParaTabla(role, payload) {
+    const targetKey = `seryx_audit_pending_${role}`;
+    const urlKey = normalizeUrlKey(payload.scannedUrl || payload.website);
+    let existing = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(targetKey) || '[]');
+      existing = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      existing = [];
+    }
+
+    const prefix = role === 'ADMIN' ? 'ADM' : 'SUP';
+    let leadId = `${prefix}-${Date.now().toString(36).slice(-4).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
+
+    // Reutiliza el ID si esa misma web ya estaba pendiente
+    const dupIdx = existing.findIndex((r) => normalizeUrlKey(r.website) === urlKey);
+    if (dupIdx >= 0) leadId = existing[dupIdx].leadId || leadId;
+
+    // Intento silencioso de persistir en MongoDB si el endpoint ya está desplegado
+    const staffKey = limpiarClaveStaff();
+    if (staffKey) {
+      try {
+        const res = await fetch(`${API_URL}/api/outreach/audit-fail`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-staff-key': staffKey
+          },
+          body: JSON.stringify({
+            owner: role,
+            leadId,
+            website: payload.scannedUrl || payload.website,
+            auditSummary: payload.auditSummary,
+            auditDetails: payload.auditDetails,
+            progressPct: payload.progressPct,
+            exitPct: payload.exitPct,
+            monthlyLoss: payload.monthlyLoss
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.leadId) leadId = data.leadId;
+        }
+      } catch {
+        // Sin bloquear: queda guardado en localStorage y aparece inmediato en la tabla
+      }
+    }
+
+    const row = {
+      leadId,
+      website: payload.scannedUrl || payload.website,
+      instagram: dupIdx >= 0 ? (existing[dupIdx].instagram || '') : '',
+      email: dupIdx >= 0 ? (existing[dupIdx].email || '') : '',
+      niche: dupIdx >= 0 ? (existing[dupIdx].niche || '') : '',
+      country: dupIdx >= 0 ? (existing[dupIdx].country || '') : '',
+      city: dupIdx >= 0 ? (existing[dupIdx].city || '') : '',
+      auditSummary: payload.auditSummary,
+      auditDetails: payload.auditDetails,
+      progressPct: payload.progressPct,
+      exitPct: payload.exitPct,
+      selected: true
+    };
+
+    if (dupIdx >= 0) existing[dupIdx] = row;
+    else existing.unshift(row);
+
+    localStorage.setItem(targetKey, JSON.stringify(existing));
+    return leadId;
+  }
+
+  function iniciarRedireccionSupervisor(leadId) {
+    clearRedirectTimer();
+    let secs = 3;
+    staffBanner?.classList.remove('hidden');
+    if (staffBannerText) {
+      staffBannerText.textContent = `Fallo detectado (${leadId}) • Agregado a tu tabla. Abriendo panel Supervisor en ${secs}s...`;
+    }
+    redirectTimer = setInterval(() => {
+      secs--;
+      if (secs <= 0) {
+        clearRedirectTimer();
+        window.location.href = '/supervisor.html';
+      } else if (staffBannerText) {
+        staffBannerText.textContent = `Fallo detectado (${leadId}) • Agregado a tu tabla. Abriendo panel Supervisor en ${secs}s...`;
+      }
+    }, 1000);
   }
 
   async function escanearWebReal(rawUrl) {
@@ -185,22 +523,27 @@
         body: JSON.stringify({ url: rawUrl })
       });
       const data = await res.json();
-      if (data.ok && data.metrics) return data;
+      if (data.ok && data.metrics) return { ...data, isFallback: false };
     } catch {
       // Fallback conservador si Render está despertando
     }
     return {
       ok: true,
+      isFallback: true,
       scannedUrl: rawUrl,
-      metrics: { brokenButtons: 3, formFields: 6, mobileIssues: 2, ttfbMs: 2100, leakRate: 0.24 },
+      metrics: { brokenButtons: 0, formFields: 0, mobileIssues: 0, ttfbMs: 0, leakRate: 0.22 },
       findings: [
-        'Puntos de fricción en botones de acción y formularios sin validación en vivo.',
-        'Ausencia de rastreo para visitantes que abandonan después del 70% del recorrido.'
+        'No se obtuvo respuesta en vivo del escáner; se usó referencia base de fricción.',
+        'Reintenta en unos segundos cuando Render esté despierto para capturar botones y formularios exactos.'
       ]
     };
   }
 
   async function calcularYMostrar() {
+    clearRedirectTimer();
+    staffBanner?.classList.add('hidden');
+    btnSendToTable?.classList.add('hidden');
+
     const website = String(answers.website || 'tuweb.com').trim();
     const monthlyVisits = Number(answers.monthlyVisits) || 10000;
     const conversionRate = Number(answers.conversionRate) || 1.2;
@@ -212,14 +555,14 @@
 
     const scan = await escanearWebReal(website);
     const m = scan.metrics || {};
-    const leakRate = Number(m.leakRate) || 0.22;
+    const audit = construirDetalleAuditoria(scan);
+    const leakRate = Number(m.leakRate) || (audit.exitPct > 0 ? audit.exitPct / 100 : 0.22);
 
     const currentSales = Math.max(1, Math.round(monthlyVisits * (conversionRate / 100)));
     const lostClientsMonth = Math.max(2, Math.round(currentSales * leakRate));
     const monthlyLoss = lostClientsMonth * avgTicket;
     const annualLoss = monthlyLoss * 12;
 
-    // Personal manual extra para no colapsar al equipo actual
     const extraStaffNeeded = monthlyVisits >= 30000 ? 3 : monthlyVisits >= 10000 ? 2 : 1;
     const manualStaffMonthlyCost = extraStaffNeeded * 1800;
     const totalManualDrain = monthlyLoss + manualStaffMonthlyCost;
@@ -228,6 +571,7 @@
     const payload = {
       website,
       scannedUrl: scan.scannedUrl || website,
+      isFallback: Boolean(scan.isFallback),
       monthlyVisits,
       conversionRate,
       avgTicket,
@@ -241,17 +585,34 @@
       manualStaffMonthlyCost,
       totalManualDrain,
       breakEvenClients,
-      brokenButtons: m.brokenButtons ?? 3,
-      formFields: m.formFields ?? 6,
-      mobileIssues: m.mobileIssues ?? 2,
-      ttfbMs: m.ttfbMs ?? 1800,
-      findings: scan.findings || [],
+      brokenButtons: audit.brokenButtons,
+      formFields: audit.formFields,
+      mobileIssues: audit.mobileIssues,
+      ttfbMs: audit.ttfbMs,
+      totalAlerts: audit.totalAlerts,
+      progressPct: audit.progressPct,
+      exitPct: audit.exitPct,
+      hasFailures: audit.hasFailures,
+      auditSummary: audit.auditSummary,
+      auditDetails: audit.auditDetails,
+      findings: audit.findings,
       updatedAt: new Date().toLocaleTimeString()
     };
 
     localStorage.setItem('seryx_calc_results', JSON.stringify(payload));
     btnNext.disabled = false;
     pintarResultados(payload);
+
+    // Flujo automático según rol (solo si el escaneo fue REAL y encontró fallos)
+    const sesion = getSesion();
+    if (!payload.isFallback && payload.hasFailures) {
+      if (sesion?.role === 'SUPERVISOR') {
+        const leadId = await registrarFalloParaTabla('SUPERVISOR', payload);
+        iniciarRedireccionSupervisor(leadId);
+      } else if (sesion?.role === 'ADMIN') {
+        btnSendToTable?.classList.remove('hidden');
+      }
+    }
   }
 
   function avanzar() {
@@ -280,8 +641,31 @@
   });
   inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') avanzar(); });
 
+  btnGoPanelNow?.addEventListener('click', () => {
+    clearRedirectTimer();
+    window.location.href = '/supervisor.html';
+  });
+
+  btnCancelRedirect?.addEventListener('click', () => {
+    clearRedirectTimer();
+    if (staffBannerText) staffBannerText.textContent = '✓ Guardado en tu tabla. Puedes revisar aquí y volver cuando quieras.';
+    btnCancelRedirect.classList.add('hidden');
+  });
+
+  btnSendToTable?.addEventListener('click', async () => {
+    if (!lastPayload) return;
+    btnSendToTable.disabled = true;
+    btnSendToTable.textContent = '⏳ Guardando en tabla Gmail...';
+    await registrarFalloParaTabla('ADMIN', lastPayload);
+    window.location.href = '/admin.html';
+  });
+
   document.getElementById('btn-unlock-450')?.addEventListener('click', () => {
-    window.location.href = '/flujo.html?plan=CONSULTORIA_450&from=calc';
+    window.location.href = appendLeadParam('/flujo.html?plan=CONSULTORIA_450&from=calc');
+  });
+
+  document.getElementById('btn-goto-restante')?.addEventListener('click', () => {
+    window.location.href = appendLeadParam('/flujo.html?plan=SERYX_RESTANTE');
   });
 
   document.getElementById('btn-admin-preview')?.addEventListener('click', () => {
@@ -290,6 +674,10 @@
   });
 
   document.getElementById('btn-recalc')?.addEventListener('click', () => {
+    clearRedirectTimer();
+    staffBanner?.classList.add('hidden');
+    btnCancelRedirect?.classList.remove('hidden');
+    btnSendToTable?.classList.add('hidden');
     currentStep = 0;
     resultsEl.classList.add('hidden');
     wizardEl.classList.remove('hidden');
@@ -331,6 +719,7 @@
 
   // VOLVER AL PANEL CORRECTO
   document.getElementById('btn-calc-back')?.addEventListener('click', () => {
+    clearRedirectTimer();
     const sesion = getSesion();
     if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
     else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
