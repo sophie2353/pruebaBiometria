@@ -1,6 +1,6 @@
 /**
  * SERYX - Motor del Agente en Vivo (js/agente.js)
- * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB de fuga web + Voz TTS Natural + Cierre Progresivo.
+ * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB + Voz TTS por cola (sin cortes) + Fonética "sérics".
  */
 (() => {
   const orb = document.getElementById('agent-orb');
@@ -28,7 +28,21 @@
   let consultaCount = 0;
   let typeTimer = null;
 
-  const calcData = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  // Estado TTS persistente (evita GC a mitad del texto y colisiones de cancelación)
+  let audioUnlocked = false;
+  let pendingSpeech = null;
+  let speechJobId = 0;
+  let speechQueue = [];
+  let currentUtterance = null;
+  let speechStartTimer = null;
+  let cachedVoice = null;
+
+  let calcData = null;
+  try {
+    calcData = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  } catch {
+    calcData = null;
+  }
   const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
 
   function detenerReplay() {
@@ -59,6 +73,7 @@
 
   function escribirSubtitulo(pregunta, respuestaVisual) {
     if (!captionsBox || !captionAgent) return;
+    const texto = String(respuestaVisual || '');
     clearInterval(typeTimer);
     captionsBox.classList.remove('hidden');
     if (pregunta) {
@@ -71,18 +86,18 @@
 
     let i = 0;
     typeTimer = setInterval(() => {
-      captionAgent.textContent += respuestaVisual.charAt(i);
+      captionAgent.textContent += texto.charAt(i);
       i++;
-      if (i >= respuestaVisual.length) clearInterval(typeTimer);
+      if (i >= texto.length) clearInterval(typeTimer);
     }, 18);
   }
 
   function correrBucleReplay(data) {
     const rows = [
-      { label: 'Web Analizada', val: data.website, alert: false },
-      { label: 'Tráfico / Ticket', val: `${data.monthlyVisits.toLocaleString()} vis • $${data.avgTicket}`, alert: false },
-      { label: 'Fuga Mensual', val: `-$${data.monthlyLoss.toLocaleString()}/mes`, alert: true },
-      { label: 'Fuga Anual • Nómina extra', val: `-$${data.annualLoss.toLocaleString()} • +${data.extraStaffNeeded} pers.`, alert: true }
+      { label: 'Web Analizada', val: data.website || '—', alert: false },
+      { label: 'Tráfico / Ticket', val: `${Number(data.monthlyVisits || 0).toLocaleString()} vis • $${data.avgTicket || 0}`, alert: false },
+      { label: 'Fuga Mensual', val: `-$${Number(data.monthlyLoss || 0).toLocaleString()}/mes`, alert: true },
+      { label: 'Fuga Anual • Nómina extra', val: `-$${Number(data.annualLoss || 0).toLocaleString()} • +${data.extraStaffNeeded || 0} pers.`, alert: true }
     ];
 
     replayStage.innerHTML = rows.map((r) => `
@@ -112,7 +127,120 @@
     tick();
   }
 
-  // VOZ ANTI-FREEZE
+  // SELECCIÓN DE VOZ EN ESPAÑOL
+  function elegirVozEspanol() {
+    if (cachedVoice) return cachedVoice;
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+
+    cachedVoice =
+      voices.find((v) => /^es-(US|MX|419|CO|VE|AR|CL|PE)/i.test(v.lang)) ||
+      voices.find((v) => /^es-ES/i.test(v.lang)) ||
+      voices.find((v) => /^es/i.test(v.lang)) ||
+      null;
+    return cachedVoice;
+  }
+
+  if ('speechSynthesis' in window) {
+    elegirVozEspanol();
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      cachedVoice = null;
+      elegirVozEspanol();
+    });
+  }
+
+  // NORMALIZACIÓN FONÉTICA: fuerza "SÉ-rics" y limpia símbolos que traban el TTS
+  function normalizarFonetica(texto) {
+    return String(texto || '')
+      .replace(/\bS[\s.\-]*E[\s.\-]*R[\s.\-]*Y[\s.\-]*X\b/gi, 'sérics')
+      .replace(/\bSERI(?:CS|X|KS)\b/gi, 'sérics')
+      .replace(/[➔→]/g, ', ')
+      .replace(/[•|]/g, ', ')
+      .replace(/[✓✕⚠🔇🔊⏳❌✅]/g, ' ')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  // DIVIDE EL TEXTO EN FRAGMENTOS CORTOS (EVITA EL CORTE DE ~15s EN MÓVIL/CHROME)
+  function dividirEnFragmentos(texto, maxLen = 165) {
+    const limpio = String(texto || '').replace(/\n+/g, '. ').replace(/\s{2,}/g, ' ').trim();
+    if (!limpio) return [];
+
+    const oraciones = limpio.match(/[^.!?]+[.!?]*/g) || [limpio];
+    const bloques = [];
+
+    for (const rawOracion of oraciones) {
+      const oracion = rawOracion.trim();
+      if (!oracion) continue;
+
+      if (oracion.length <= maxLen) {
+        bloques.push(oracion);
+        continue;
+      }
+
+      // Si una oración sola es demasiado larga, parte por comas o punto y coma
+      const clausulas = oracion.match(/[^,;]+[,;]*/g) || [oracion];
+      let actual = '';
+
+      for (const rawClausula of clausulas) {
+        const clausula = rawClausula.trim();
+        if (!clausula) continue;
+
+        if ((actual + ' ' + clausula).trim().length <= maxLen) {
+          actual = (actual + ' ' + clausula).trim();
+          continue;
+        }
+        if (actual) {
+          bloques.push(actual);
+          actual = '';
+        }
+
+        if (clausula.length <= maxLen) {
+          actual = clausula;
+        } else {
+          // Último recurso: partir por palabras
+          const palabras = clausula.split(' ');
+          let linea = '';
+          for (const p of palabras) {
+            if ((linea + ' ' + p).trim().length <= maxLen) {
+              linea = (linea + ' ' + p).trim();
+            } else {
+              if (linea) bloques.push(linea);
+              linea = p;
+            }
+          }
+          if (linea) actual = linea;
+        }
+      }
+      if (actual) bloques.push(actual);
+    }
+
+    // Une fragmentos muy cortitos con el anterior para evitar pausas artificiales
+    const salida = [];
+    for (const b of bloques) {
+      if (salida.length && b.length < 40 && (salida[salida.length - 1].length + b.length + 1) <= maxLen) {
+        salida[salida.length - 1] += ' ' + b;
+      } else {
+        salida.push(b);
+      }
+    }
+    return salida;
+  }
+
+  function detenerVoz() {
+    speechJobId++;
+    speechQueue = [];
+    currentUtterance = null;
+    clearTimeout(speechStartTimer);
+    if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    orb?.classList.remove('speaking');
+  }
+
+  // VOZ A TEXTO ANTI-FREEZE
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
 
@@ -135,8 +263,8 @@
     if (!SpeechRec) { stateEl.textContent = 'Sin soporte de voz • Usa el teclado'; return; }
     if (isListening) { detenerEscucha(); return; }
 
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    orb.classList.remove('speaking');
+    pendingSpeech = null;
+    detenerVoz();
 
     try {
       recognition = new SpeechRec();
@@ -182,96 +310,124 @@
     }
   }
 
-  // BLINDAJE DE AUDIO (AUTOPLAY + KEEP-ALIVE)
-  let audioUnlocked = false;
-  let pendingSpeech = null;
-  let speechKeepAlive = null;
-
+  // DESBLOQUEO DE AUDIO SIN CANCELAR LO QUE YA ESTÁ SONANDO
   function desbloquearAudioNavegador() {
     if (audioUnlocked || !('speechSynthesis' in window)) return;
-    try {
-      const primer = new SpeechSynthesisUtterance('');
-      primer.volume = 0;
-      window.speechSynthesis.speak(primer);
-      audioUnlocked = true;
+    audioUnlocked = true;
 
-      if (pendingSpeech && voiceEnabled) {
-        const textoARescatar = pendingSpeech;
-        pendingSpeech = null;
-        hablar(textoARescatar);
-      }
-    } catch {}
+    if (pendingSpeech && voiceEnabled && !window.speechSynthesis.speaking) {
+      const textoARescatar = pendingSpeech;
+      pendingSpeech = null;
+      hablar(textoARescatar, false);
+    }
   }
 
-  ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+  ['pointerdown', 'keydown'].forEach((evt) => {
     window.addEventListener(evt, desbloquearAudioNavegador, { once: true, passive: true });
   });
 
-  function hablar(textoFonetico, esAutoplayInicial = false) {
+  function hablar(textoCrudo, esAutoplayInicial = false) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
 
-    if (esAutoplayInicial && !audioUnlocked) {
-      pendingSpeech = textoFonetico;
-    }
+    const textoFonetico = normalizarFonetica(textoCrudo);
+    const fragmentos = dividirEnFragmentos(textoFonetico);
+    if (!fragmentos.length) return;
 
-    window.speechSynthesis.cancel();
-    clearInterval(speechKeepAlive);
+    const estabaHablando = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    detenerVoz();
 
-    const utter = new SpeechSynthesisUtterance(textoFonetico);
-    utter.lang = 'es-ES';
-    utter.rate = 1.05;
-
+    const myJobId = speechJobId;
+    speechQueue = fragmentos.slice();
     let inicioConfirmado = false;
 
-    utter.onstart = () => {
-      inicioConfirmado = true;
-      audioUnlocked = true;
-      pendingSpeech = null;
-      orb?.classList.add('speaking');
-      stateEl?.classList.remove('audio-locked');
-      if (stateEl) stateEl.textContent = 'Agente respondiendo...';
+    const voz = elegirVozEspanol();
 
-      speechKeepAlive = setInterval(() => {
-        if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-          window.speechSynthesis.pause();
-          window.speechSynthesis.resume();
+    function hablarSiguiente() {
+      if (myJobId !== speechJobId) return;
+
+      if (!speechQueue.length) {
+        currentUtterance = null;
+        orb?.classList.remove('speaking');
+        if (stateEl) stateEl.textContent = 'Conectado • Esperando respuesta';
+        if (autoListenEnabled) {
+          setTimeout(() => { if (myJobId === speechJobId && !isListening) iniciarEscucha(); }, 350);
         }
-      }, 10000);
-    };
-
-    utter.onend = () => {
-      clearInterval(speechKeepAlive);
-      orb?.classList.remove('speaking');
-      if (stateEl) stateEl.textContent = 'Conectado • Esperando respuesta';
-      if (autoListenEnabled) {
-        setTimeout(() => { if (!isListening) iniciarEscucha(); }, 350);
+        return;
       }
-    };
 
-    utter.onerror = () => {
-      clearInterval(speechKeepAlive);
-      orb?.classList.remove('speaking');
-      if (esAutoplayInicial && !inicioConfirmado && stateEl) {
-        stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
-        stateEl.classList.add('audio-locked');
+      const chunk = speechQueue.shift();
+      const utter = new SpeechSynthesisUtterance(chunk);
+      currentUtterance = utter; // Evita garbage collection a mitad de frase
+      utter.lang = voz?.lang || 'es-ES';
+      if (voz) utter.voice = voz;
+      utter.rate = 1.03;
+
+      utter.onstart = () => {
+        if (myJobId !== speechJobId) return;
+        inicioConfirmado = true;
+        audioUnlocked = true;
+        pendingSpeech = null;
+        clearTimeout(speechStartTimer);
+        orb?.classList.add('speaking');
+        stateEl?.classList.remove('audio-locked');
+        if (stateEl) stateEl.textContent = 'Agente respondiendo...';
+      };
+
+      utter.onend = () => {
+        if (myJobId !== speechJobId) return;
+        hablarSiguiente();
+      };
+
+      utter.onerror = (e) => {
+        if (myJobId !== speechJobId) return;
+        const errType = e?.error || '';
+        if (errType === 'canceled' || errType === 'interrupted') return;
+
+        if (esAutoplayInicial && !inicioConfirmado) {
+          clearTimeout(speechStartTimer);
+          pendingSpeech = textoCrudo;
+          orb?.classList.remove('speaking');
+          if (stateEl) {
+            stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
+            stateEl.classList.add('audio-locked');
+          }
+          return;
+        }
+        // Si falló un fragmento suelto en medio de la cola, sigue con el siguiente
+        hablarSiguiente();
+      };
+
+      if (window.speechSynthesis.paused) {
+        try { window.speechSynthesis.resume(); } catch {}
       }
-    };
-
-    window.speechSynthesis.speak(utter);
+      window.speechSynthesis.speak(utter);
+    }
 
     if (esAutoplayInicial) {
-      setTimeout(() => {
-        if (!inicioConfirmado && !window.speechSynthesis.speaking && stateEl) {
+      pendingSpeech = textoCrudo;
+      speechStartTimer = setTimeout(() => {
+        if (myJobId === speechJobId && !inicioConfirmado && !window.speechSynthesis.speaking && stateEl) {
           stateEl.textContent = '🔇 Toca la pantalla para escuchar el diagnóstico';
+          stateEl.classList.add('audio-locked');
         }
       }, 450);
+    } else {
+      pendingSpeech = null;
+    }
+
+    // Si acaba de cancelar una voz activa, deja 60ms para evitar que Android descarte el nuevo speak()
+    if (estabaHablando) {
+      setTimeout(() => { if (myJobId === speechJobId) hablarSiguiente(); }, 60);
+    } else {
+      hablarSiguiente();
     }
   }
 
   function irACheckout() {
     detenerEscucha();
     detenerReplay();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    pendingSpeech = null;
+    detenerVoz();
     window.location.href = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
   }
 
@@ -336,13 +492,17 @@
   btnVoice?.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
     btnVoice.textContent = voiceEnabled ? '🔊 Voz: ON' : '🔇 Voz: OFF';
-    if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (!voiceEnabled) {
+      pendingSpeech = null;
+      detenerVoz();
+    }
   });
 
   btnBack?.addEventListener('click', () => {
     detenerEscucha();
     detenerReplay();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    pendingSpeech = null;
+    detenerVoz();
 
     const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
     if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
@@ -350,7 +510,7 @@
     else window.location.href = '/calculadora.html';
   });
 
-  // Arranque inicial: Si hay resultados de calculadora, inicia Etapa 1 (Gancho sin botón de pago aún)
+  // Arranque inicial
   if (calcData) {
     iniciarReplay(calcData);
     stateEl.textContent = `Diagnóstico de ${calcData.website} cargado`;
