@@ -7,106 +7,436 @@
   <meta name="theme-color" content="#000000">
   <link rel="stylesheet" href="/css/moods.css">
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; background: #000; color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 20px 16px 48px; display: flex; flex-direction: column; align-items: center;
+    :root {
+      --bg: #000000;
+      --surface-1: #060606;
+      --surface-2: #0c0c0c;
+      --line: #222222;
+      --line-strong: #3a3a3a;
+      --ink: #ffffff;
+      --ink-soft: #d4d4d8;
+      --muted: var(--sub, #8a8a93);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* INTRO LOADER */
     #intro-loader {
       position: fixed; inset: 0; z-index: 99999; background: #000;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-      transition: opacity 0.5s ease, visibility 0.5s ease;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
     }
     #intro-loader.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
     .emblem-breath {
-      width: 78px; height: 78px; border-radius: 50%; border: 2px solid #fff;
-      display: flex; align-items: center; justify-content: center; font-size: 1.9rem; font-weight: 800;
+      width: 72px; height: 72px; border-radius: 50%; border: 1.5px solid #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em;
       animation: humanBreath 4.2s ease-in-out infinite;
     }
     @keyframes humanBreath {
-      0%, 100% { transform: scale(0.94); opacity: 0.72; }
-      50% { transform: scale(1.07); opacity: 1; box-shadow: 0 0 32px rgba(255,255,255,0.25); }
+      0%, 100% { transform: scale(0.95); opacity: 0.72; }
+      50% { transform: scale(1.06); opacity: 1; box-shadow: 0 0 28px rgba(255,255,255,0.2); }
     }
-    .loader-percent { font-size: 1rem; font-weight: 700; letter-spacing: 3px; font-variant-numeric: tabular-nums; }
-    .loader-bar-wrap { width: 170px; height: 2px; background: #1f1f1f; border-radius: 99px; overflow: hidden; }
+    .loader-percent {
+      font-family: var(--mono); font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.22em; font-variant-numeric: tabular-nums;
+    }
+    .loader-bar-wrap { width: 156px; height: 1px; background: #262626; overflow: hidden; }
     .loader-bar-fill { height: 100%; width: 0%; background: #fff; transition: width 0.08s linear; }
 
-    .shell { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 16px; }
+    /* TOPBAR STICKY HAIRLINE */
     .topbar {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 16px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
+      position: sticky; top: 0; z-index: 50;
+      width: 100%;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1.5px; }
+    .topbar-inner {
+      max-width: 960px; margin: 0 auto;
+      padding: 13px 18px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 0.92rem; letter-spacing: 0.16em;
+    }
     .emblem-sm {
-      width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #fff;
-      display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem;
+      width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem;
     }
-    .badge {
-      font-size: 0.7rem; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid #fff; color: #fff; font-weight: 700;
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--ink-soft);
+      padding: 5px 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      background: var(--surface-1);
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: #fff;
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
     }
 
-    .card {
-      padding: 20px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
-      display: flex; flex-direction: column; gap: 14px;
+    /* SHELL & SECTION INDICES */
+    .shell {
+      width: 100%; max-width: 520px; margin: 0 auto;
+      padding: 28px 18px 64px;
+      display: flex; flex-direction: column; gap: 44px;
     }
-    h2 { margin: 0; font-size: 1.08rem; }
-    p { margin: 0; font-size: 0.84rem; color: var(--sub, #a1a1aa); line-height: 1.45; }
+    .sec-kicker {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .kicker-pill {
+      color: #000; background: #fff; padding: 2px 7px; border-radius: 2px;
+      font-size: 0.62rem; letter-spacing: 0.1em;
+    }
+    .sec-title {
+      margin: 0; font-size: clamp(1.42rem, 4.5vw, 1.85rem);
+      font-weight: 800; letter-spacing: -0.03em; line-height: 1.08;
+    }
+    .sec-desc {
+      margin: 10px 0 0; font-size: 0.87rem; color: var(--muted); line-height: 1.5;
+      max-width: 58ch;
+    }
 
+    /* SECTION 01: EDITORIAL CINEMA REEL (NO ROUNDED CARD) */
+    .reel-head { margin-bottom: 18px; }
+    .cinema-frame {
+      position: relative;
+      background: #000;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+      padding: 10px 0;
+    }
+    .cinema-frame::before,
+    .cinema-frame::after {
+      content: ""; position: absolute; width: 14px; height: 14px; pointer-events: none;
+    }
+    .cinema-frame::before {
+      top: -1px; left: 0;
+      border-top: 2px solid #fff; border-left: 2px solid #fff;
+    }
+    .cinema-frame::after {
+      bottom: -1px; right: 0;
+      border-bottom: 2px solid #fff; border-right: 2px solid #fff;
+    }
     .video-wrap {
-      width: 100%; border-radius: 14px; overflow: hidden;
-      background: #000; border: 1px solid #262626;
+      width: 100%; background: #050505; overflow: hidden;
+      border: 1px solid var(--line);
     }
-    .video-wrap video { width: 100%; display: block; max-height: 420px; object-fit: cover; }
+    .video-wrap video {
+      width: 100%; display: block; max-height: 440px; object-fit: cover; background: #000;
+    }
+    .reel-meta {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding-top: 10px;
+      font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.08em;
+      color: var(--muted); text-transform: uppercase;
+    }
 
-    .plan-grid { display: flex; flex-direction: column; gap: 8px; }
-    .plan-opt {
+    /* SECTION 02: SPLIT BENTO GRID (1PX HAIRLINES + INVERTED TILE) */
+    .bento-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--line-strong);
+      border: 1px solid var(--line-strong);
+      margin-top: 14px;
+    }
+    .bento-tile {
+      appearance: none; -webkit-appearance: none;
+      border: none; text-align: left; cursor: pointer;
+      padding: 18px 16px 16px;
+      min-height: 158px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+      transition: transform 0.14s ease, background 0.16s ease;
+    }
+    .bento-tile:active { transform: scale(0.985); }
+
+    .bento-dark {
+      background: var(--surface-1); color: #fff;
+    }
+    .bento-dark:hover { background: #101010; }
+
+    .bento-light {
+      background: #fff; color: #000;
+    }
+    .bento-light:hover { background: #e8e8eb; }
+
+    .tile-top {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .tile-idx {
+      font-family: var(--mono); font-size: 0.65rem; font-weight: 700;
+      letter-spacing: 0.1em; opacity: 0.65;
+    }
+    .tile-title {
+      font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15;
+    }
+    .tile-sub {
+      display: block; margin-top: 4px; font-size: 0.74rem; line-height: 1.35; opacity: 0.7;
+    }
+    .tile-cta {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 12px 14px; border-radius: 12px; background: #000; border: 1px solid #262626;
-      color: #e4e4e7; cursor: pointer; text-align: left;
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      padding-top: 10px;
+      border-top: 1px solid currentColor;
+      border-top-color: rgba(255, 255, 255, 0.18);
     }
-    .plan-opt strong { font-size: 0.88rem; display: block; }
-    .plan-opt small { font-size: 0.74rem; color: #8e8e93; }
-    .plan-opt .price { font-weight: 800; font-size: 0.95rem; }
-    .plan-opt.active { background: #fff; color: #000; border-color: #fff; }
-    .plan-opt.active small { color: #3f3f46; }
+    .bento-light .tile-cta { border-top-color: rgba(0, 0, 0, 0.16); }
 
+    /* Monochrome voice waveform bars */
+    .wave {
+      display: inline-flex; align-items: flex-end; gap: 2px; height: 14px;
+    }
+    .wave span {
+      width: 2px; background: currentColor; border-radius: 1px;
+      animation: eq 1.1s ease-in-out infinite;
+    }
+    .wave span:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .wave span:nth-child(2) { height: 12px; animation-delay: 0.18s; }
+    .wave span:nth-child(3) { height: 8px; animation-delay: 0.36s; }
+    .wave span:nth-child(4) { height: 14px; animation-delay: 0.12s; }
+    @keyframes eq {
+      0%, 100% { transform: scaleY(0.45); opacity: 0.65; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    /* SECTION 03: ARCHITECTURAL LEDGER + PERFORATED TICKET CHECKOUT */
+    .checkout-head {
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 20px;
+    }
+    .checkout-split {
+      display: flex; flex-direction: column;
+    }
+
+    /* Ledger rows (no boxy button soup) */
+    .tier-ledger {
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .plan-opt {
+      appearance: none; -webkit-appearance: none;
+      width: 100%; border: none; border-bottom: 1px solid var(--line);
+      background: transparent; color: var(--ink-soft);
+      padding: 16px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      cursor: pointer; text-align: left;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .plan-opt:last-child { border-bottom: none; }
+    .plan-opt:hover { background: var(--surface-2); }
+
+    .plan-left {
+      display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+    }
+    .radio-ring {
+      flex: 0 0 15px; width: 15px; height: 15px; border-radius: 50%;
+      border: 1.5px solid #52525b; margin-top: 2px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .radio-ring::after {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: transparent;
+    }
+    .plan-opt strong {
+      display: block; font-size: 0.9rem; font-weight: 700; letter-spacing: -0.01em;
+    }
+    .plan-opt small {
+      display: block; margin-top: 3px; font-size: 0.74rem; color: var(--muted); line-height: 1.3;
+    }
+    .plan-opt .price {
+      font-family: var(--mono); font-weight: 800; font-size: 1rem;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+
+    .plan-opt.active {
+      background: #fff; color: #000;
+    }
+    .plan-opt.active .radio-ring { border-color: #000; }
+    .plan-opt.active .radio-ring::after { background: #000; }
+    .plan-opt.active small { color: #52525b; }
+
+    .credit-strip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-left: 2px solid #fff;
+      background: var(--surface-1);
+      font-size: 0.76rem; color: var(--ink-soft); line-height: 1.4;
+    }
+
+    /* Perforated divider (pure black/white/gray ticket cut) */
+    .ticket-cut {
+      position: relative; height: 28px;
+      display: flex; align-items: center;
+      margin: 4px 0;
+    }
+    .ticket-cut::before {
+      content: ""; width: 100%; border-top: 1px dashed var(--line-strong);
+    }
+    .ticket-cut::after {
+      content: "RECIBO"; position: absolute; left: 50%; transform: translateX(-50%);
+      background: var(--bg); padding: 0 10px;
+      font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.2em; color: var(--muted);
+    }
+
+    /* Receipt Checkout Panel */
+    .receipt-panel {
+      background: var(--surface-1);
+      border: 1px solid var(--line-strong);
+      padding: 20px 18px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+    .receipt-head {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .receipt-head span {
+      font-family: var(--mono); font-size: 0.68rem; text-transform: uppercase;
+      letter-spacing: 0.12em; color: var(--muted);
+    }
+    .receipt-total {
+      font-family: var(--mono); font-size: 1.15rem; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Underline minimal inputs */
     .field-group { display: flex; flex-direction: column; gap: 6px; }
-    .field-group label { font-size: 0.72rem; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.6px; font-weight: 700; }
-    .field-group input, .field-group select {
-      width: 100%; padding: 11px 12px; border-radius: 10px;
-      background: #000; border: 1px solid #333; color: #fff; font-size: 0.85rem;
+    .field-group label {
+      font-family: var(--mono); font-size: 0.64rem; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700;
     }
+    .field-group input,
+    .field-group select {
+      width: 100%; padding: 10px 0;
+      background: transparent; border: none; border-bottom: 1px solid var(--line-strong);
+      border-radius: 0; color: #fff; font-size: 0.9rem; font-family: var(--sans);
+      outline: none; transition: border-color 0.15s ease;
+    }
+    .field-group select { cursor: pointer; }
+    .field-group select option { background: #0a0a0a; color: #fff; }
+    .field-group input:focus,
+    .field-group select:focus { border-bottom-color: #fff; }
+    .field-group input::placeholder { color: #52525b; }
 
+    /* Custom monochrome square checkboxes */
     .legal-box {
-      display: flex; flex-direction: column; gap: 8px; padding: 12px;
-      border-radius: 12px; background: #000; border: 1px solid #262626; font-size: 0.78rem; color: #d4d4d8;
+      display: flex; flex-direction: column; gap: 10px;
+      padding-top: 6px; font-size: 0.78rem; color: var(--ink-soft);
     }
-    .legal-row { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; line-height: 1.35; }
-    .legal-row input { margin-top: 2px; accent-color: #fff; cursor: pointer; }
-    .legal-row a { color: #fff; text-decoration: underline; }
+    .legal-row {
+      display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.38;
+    }
+    .legal-row input {
+      appearance: none; -webkit-appearance: none;
+      flex: 0 0 15px; width: 15px; height: 15px; margin-top: 2px;
+      border: 1px solid var(--line-strong); background: #000; border-radius: 2px;
+      cursor: pointer; position: relative;
+    }
+    .legal-row input:checked {
+      background: #fff; border-color: #fff;
+    }
+    .legal-row input:checked::after {
+      content: ""; position: absolute; left: 4px; top: 1px;
+      width: 4px; height: 8px;
+      border: solid #000; border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .legal-row a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+
+    .btn-pay {
+      width: 100%; padding: 15px 16px;
+      background: #fff; color: #000; border: none; border-radius: 2px;
+      font-family: var(--mono); font-size: 0.78rem; font-weight: 800;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      cursor: pointer; transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .btn-pay:hover { opacity: 0.9; }
+    .btn-pay:active { transform: scale(0.99); }
+    .btn-pay:disabled { opacity: 0.55; cursor: wait; }
 
     .pay-methods-note {
-      font-size: 0.74rem; color: #a1a1aa; text-align: center;
-      padding: 8px 10px; border-radius: 10px; background: #000; border: 1px dashed #333;
+      font-family: var(--mono); font-size: 0.65rem; color: var(--muted);
+      letter-spacing: 0.04em; line-height: 1.45; text-align: center;
+      padding-top: 4px;
     }
+    .pay-methods-note strong { color: var(--ink-soft); }
 
-    button.action {
-      width: 100%; padding: 13px; border-radius: 12px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    /* Monochrome Backup Fallback Notice */
+    .backup-notice {
+      padding: 14px;
+      border: 1px dashed #fff;
+      background: #000;
+      display: flex; flex-direction: column; gap: 10px;
+      font-size: 0.78rem; color: var(--ink-soft); line-height: 1.45;
     }
-    .btn-white { background: #fff; color: #000; border: none; }
-    .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .backup-notice strong {
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em;
+      text-transform: uppercase; color: #fff;
+    }
+    .btn-backup-go {
+      display: block; width: 100%; text-align: center; text-decoration: none;
+      padding: 11px 14px; border: 1px solid #fff; color: #fff;
+      font-family: var(--mono); font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .btn-backup-go:hover { background: #fff; color: #000; }
 
     .toast {
-      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-      width: 90%; max-width: 380px; padding: 12px 16px; border-radius: 12px;
-      background: #fff; color: #000; font-size: 0.84rem; font-weight: 700;
-      text-align: center; z-index: 9999;
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      width: 90%; max-width: 390px; padding: 12px 16px; border-radius: 2px;
+      background: #fff; color: #000;
+      font-family: var(--mono); font-size: 0.74rem; font-weight: 700;
+      letter-spacing: 0.02em; text-align: center; z-index: 9999;
+      border: 1px solid #000;
     }
     .hidden { display: none !important; }
+
+    /* DESKTOP ARCHITECTURAL EXPANSION */
+    @media (min-width: 820px) {
+      .shell {
+        max-width: 960px;
+        padding: 40px 24px 80px;
+        gap: 64px;
+      }
+      .top-band {
+        display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 36px; align-items: end;
+      }
+      .bento-grid {
+        grid-template-columns: 1fr;
+        margin-top: 0;
+      }
+      .bento-tile { min-height: 170px; }
+      .checkout-split {
+        display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 32px; align-items: start;
+      }
+      .ticket-cut { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -118,103 +448,197 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <div class="shell">
-    <header class="topbar">
+  <header class="topbar">
+    <div class="topbar-inner">
       <div class="brand">
         <span class="emblem-sm">S</span>
         <span>SERYX</span>
       </div>
-      <span id="lead-badge" class="badge">DEMO EN VIVO</span>
-    </header>
+      <span class="status-chip"><span class="live-dot"></span><span id="lead-badge">DEMO EN VIVO</span></span>
+    </div>
+  </header>
 
-    <!-- 1. VIDEO DINÁMICO -->
-    <section class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h2 id="video-title">Demostración en Vivo</h2>
-        <span id="video-type-pill" class="badge">CONSULTORÍA</span>
+  <main class="shell">
+    <!-- BANDA SUPERIOR: 01 VIDEO REEL + 02 BENTO (EN DESKTOP VAN LADO A LADO) -->
+    <div class="top-band">
+      <!-- 01. DEMOSTRACIÓN EDITORIAL -->
+      <section>
+        <div class="reel-head">
+          <div class="sec-kicker">
+            <span>01 / DEMOSTRACIÓN</span>
+            <span id="video-type-pill" class="kicker-pill">CONSULTORÍA</span>
+          </div>
+          <h1 id="video-title" class="sec-title">Demostración en Vivo</h1>
+          <p id="video-desc" class="sec-desc">Mira cómo detectamos fugas por botones rotos, formularios extensos y fricción en 24 horas.</p>
+        </div>
+
+        <div class="cinema-frame">
+          <div class="video-wrap">
+            <video id="main-demo-video" controls playsinline preload="metadata">
+              <source id="main-video-src" src="/video/consultoria.mp4" type="video/mp4">
+            </video>
+          </div>
+          <div class="reel-meta">
+            <span id="reel-label">REEL • CAPTURA TÉCNICA</span>
+            <span id="reel-duration">MP4</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. HERRAMIENTAS INTERACTIVAS (BENTO ALTO CONTRASTE) -->
+      <section>
+        <div class="sec-kicker">
+          <span>02 / HERRAMIENTAS</span>
+          <span>EN VIVO</span>
+        </div>
+        <div class="bento-grid">
+          <button type="button" id="btn-go-calc" class="bento-tile bento-dark">
+            <div class="tile-top">
+              <span class="tile-idx">02A</span>
+              <span class="tile-idx">~5 MIN</span>
+            </div>
+            <div>
+              <span class="tile-title">Calculadora de Fuga</span>
+              <small class="tile-sub">Escanea botones, formularios y pérdidas mensuales.</small>
+            </div>
+            <div class="tile-cta"><span>Calcular</span><span>→</span></div>
+          </button>
+
+          <button type="button" id="btn-go-agent" class="bento-tile bento-light">
+            <div class="tile-top">
+              <span class="tile-idx">02B</span>
+              <span class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            </div>
+            <div>
+              <span class="tile-title">Agente en Vivo</span>
+              <small class="tile-sub">Resuelve dudas técnicas y de instalación por voz.</small>
+            </div>
+            <div class="tile-cta"><span>Hablar</span><span>→</span></div>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 03. ACTIVACIÓN: LEDGER DE PLANES + TICKET DE PAGO -->
+    <section id="step-payment">
+      <div class="checkout-head">
+        <div class="sec-kicker">
+          <span>03 / ACTIVACIÓN Y LICENCIAS</span>
+          <span>SIN INTERMEDIARIOS</span>
+        </div>
+        <h2 class="sec-title">Activa tu Auditoría o Licencia</h2>
+        <p class="sec-desc">Si empiezas con la Auditoría 24h ($450), el 100% se acredita si activas SERYX dentro de los próximos 7 días.</p>
       </div>
-      <p id="video-desc">Mira cómo detectamos fugas por botones rotos, formularios extensos y fricción en 24 horas.</p>
-      <div class="video-wrap">
-        <video id="main-demo-video" controls playsinline preload="metadata">
-          <source id="main-video-src" src="/video/consultoria.mp4" type="video/mp4">
-        </video>
+
+      <div class="checkout-split">
+        <!-- COLUMNA A: LEDGER DE SELECCIÓN -->
+        <div>
+          <div class="tier-ledger" role="radiogroup" aria-label="Planes disponibles">
+            <button type="button" class="plan-opt active" data-plan="CONSULTORIA_450" aria-pressed="true">
+              <div class="plan-left">
+                <span class="radio-ring" aria-hidden="true"></span>
+                <div>
+                  <strong>Auditoría 24h (Consultoría)</strong>
+                  <small>Reporte de fallos + 100% acreditable</small>
+                </div>
+              </div>
+              <span class="price">$450</span>
+            </button>
+
+            <button type="button" class="plan-opt hidden" id="opt-restante" data-plan="SERYX_RESTANTE" aria-pressed="false">
+              <div class="plan-left">
+                <span class="radio-ring" aria-hidden="true"></span>
+                <div>
+                  <strong>SERYX • Saldo Restante</strong>
+                  <small>Crédito de $450 ya aplicado (Cupos 1–2)</small>
+                </div>
+              </div>
+              <span class="price">$1,050</span>
+            </button>
+
+            <button type="button" class="plan-opt" data-plan="SERYX_1500" aria-pressed="false">
+              <div class="plan-left">
+                <span class="radio-ring" aria-hidden="true"></span>
+                <div>
+                  <strong>SERYX • Cupos 1–2</strong>
+                  <small>API + Slack/Push + Recuperación leads</small>
+                </div>
+              </div>
+              <span class="price">$1,500</span>
+            </button>
+
+            <button type="button" class="plan-opt" data-plan="SERYX_2750" aria-pressed="false">
+              <div class="plan-left">
+                <span class="radio-ring" aria-hidden="true"></span>
+                <div>
+                  <strong>SERYX • Cupos 3–10</strong>
+                  <small>Infraestructura completa anual</small>
+                </div>
+              </div>
+              <span class="price">$2,750</span>
+            </button>
+          </div>
+
+          <div class="credit-strip">
+            Cada licencia incluye entorno aislado (`Client ID` + `API Key` única). El monto de la auditoría ($450) se descuenta íntegro al pasar a los cupos 1–2.
+          </div>
+        </div>
+
+        <div class="ticket-cut" aria-hidden="true"></div>
+
+        <!-- COLUMNA B: PANEL RECIBO / CHECKOUT -->
+        <div class="receipt-panel">
+          <div class="receipt-head">
+            <span id="summary-plan-name">AUDITORÍA 24H</span>
+            <strong class="receipt-total" id="summary-total">$450 USD</strong>
+          </div>
+
+          <div class="field-group">
+            <label for="pay-country">País de Pago (bancos y tarjetas locales)</label>
+            <select id="pay-country">
+              <option value="US">Estados Unidos (Visa / Mastercard / ACH)</option>
+              <option value="ES">España (Tarjeta / SEPA)</option>
+              <option value="MX">México (SPEI / Tarjeta)</option>
+              <option value="CO">Colombia (PSE / Tarjeta)</option>
+              <option value="CL">Chile (Webpay / Transferencia / Tarjeta)</option>
+              <option value="PE">Perú (Banca Local / Tarjeta)</option>
+              <option value="AE">Emiratos Árabes (Tarjeta / Banco Local)</option>
+              <option value="OTHER">Otro País (Visa / Mastercard Internacional)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="pay-email">Correo para recibir tu API Key y acceso</label>
+            <input type="email" id="pay-email" placeholder="tu@agencia.com" autocomplete="email" />
+          </div>
+
+          <div class="legal-box">
+            <label class="legal-row">
+              <input type="checkbox" id="chk-privacy">
+              <span>Acepto los <a href="/privacidad y datos.html" target="_blank">Términos de Privacidad y Datos</a>.</span>
+            </label>
+            <label class="legal-row">
+              <input type="checkbox" id="chk-terms">
+              <span>Acepto las <a href="/condiciones.html" target="_blank">Condiciones de Uso</a> de SERYX.</span>
+            </label>
+          </div>
+
+          <div id="backup-pay-notice" class="backup-notice hidden">
+            <strong>Enlace de pago alternativo activo</strong>
+            <span id="backup-pay-text">La pasarela principal está procesando mantenimiento. Te redirigimos a nuestro enlace directo de pago; tu acceso y API Key se confirman manualmente al correo indicado.</span>
+            <a id="backup-pay-link" class="btn-backup-go" href="#" rel="noopener">Abrir enlace de pago →</a>
+          </div>
+
+          <button type="button" id="btn-pay-kunfu" class="btn-pay">PAGAR $450 USD CON KUNFUPAY ➔</button>
+
+          <div class="pay-methods-note">
+            Procesado de forma segura por <strong>KunfuPay</strong> • Visa, Mastercard y banca local según tu país.
+          </div>
+        </div>
       </div>
     </section>
+  </main>
 
-    <!-- 2. CALCULADORA Y AGENTE -->
-    <section class="card">
-      <h2>Calcula tu Fuga y Resuelve Dudas</h2>
-      <p>Estima cuánto dinero pierdes al mes por errores en tu web o habla directo con el Agente técnico.</p>
-      <div class="btn-row">
-        <button type="button" onclick="window.location.href='/calculadora.html'" class="action btn-outline">Calculadora ➔</button>
-        <button type="button" onclick="window.location.href='/agente.html'" class="action btn-white">Agente en Vivo ➔</button>
-      </div>
-    </section>
-
-    <!-- 3. ACTIVACIÓN Y PAGO CON KUNFUPAY -->
-    <section id="step-payment" class="card">
-      <h2>Activa tu Licencia o Auditoría</h2>
-      <p>Si empiezas con la Auditoría 24h ($450), el 100% se acredita si activas SERYX en los próximos 7 días.</p>
-
-      <div class="plan-grid">
-        <button type="button" class="plan-opt active" data-plan="CONSULTORIA_450">
-          <div><strong>Auditoría 24h (Consultoría)</strong><small>Reporte de fallos + 100% acreditable</small></div>
-          <span class="price">$450</span>
-        </button>
-          <button type="button" class="plan-opt hidden" id="opt-restante" data-plan="SERYX_RESTANTE">
-          <div><strong>SERYX • Saldo Restante</strong><small>Crédito de $450 ya aplicado (Cupos 1–2)</small></div>
-          <span class="price">$1,050</span>
-        </button>
-        <button type="button" class="plan-opt" data-plan="SERYX_1500">
-          <div><strong>SERYX • Cupos 1–2</strong><small>API + Slack/Push + Recuperación leads</small></div>
-          <span class="price">$1,500</span>
-        </button>
-        <button type="button" class="plan-opt" data-plan="SERYX_2750">
-          <div><strong>SERYX • Cupos 3–10</strong><small>Infraestructura completa anual</small></div>
-          <span class="price">$2,750</span>
-        </button>
-      </div>
-
-      <div class="field-group">
-        <label for="pay-country">País de Pago (Habilita bancos y tarjetas locales)</label>
-        <select id="pay-country">
-          <option value="US">Estados Unidos (Visa / Mastercard / ACH)</option>
-          <option value="ES">España (Tarjeta / SEPA)</option>
-          <option value="MX">México (SPEI / Tarjeta)</option>
-          <option value="CO">Colombia (PSE / Tarjeta)</option>
-          <option value="CL">Chile (Webpay / Transferencia / Tarjeta)</option>
-          <option value="PE">Perú (Banca Local / Tarjeta)</option>
-          <option value="AE">Emiratos Árabes (Tarjeta / Banco Local)</option>
-          <option value="OTHER">Otro País (Visa / Mastercard Internacional)</option>
-        </select>
-      </div>
-
-      <div class="field-group">
-        <label for="pay-email">Correo para recibir tu API Key y acceso</label>
-        <input type="email" id="pay-email" placeholder="tu@agencia.com" />
-      </div>
-
-      <!-- 2 CASILLAS LEGALES OBLIGATORIAS -->
-      <div class="legal-box">
-        <label class="legal-row">
-          <input type="checkbox" id="chk-privacy">
-          <span>Acepto los <a href="/privacidad y datos.html" target="_blank">Términos de Privacidad y Datos</a>.</span>
-        </label>
-        <label class="legal-row">
-          <input type="checkbox" id="chk-terms">
-          <span>Acepto las <a href="/condiciones.html" target="_blank">Condiciones de Uso</a> de SERYX.</span>
-        </label>
-      </div>
-
-      <div class="pay-methods-note">
-        Procesado de forma segura por <strong>KunfuPay</strong> • Visa, Mastercard y banca local según tu país.
-      </div>
-
-      <button type="button" id="btn-pay-kunfu" class="action btn-white">PAGAR $450 USD CON KUNFUPAY ➔</button>
-    </section>
-  </div>
-
-  <!-- SERYX SDK (Mide avance 50%, 70%, 80% para tu CRON) -->
   <script src="https://apisimulacion-3re4.onrender.com/seryx.js"></script>
   <script src="/js/moods.js"></script>
   <script>
@@ -230,23 +654,51 @@
       const barEl = document.getElementById('intro-bar');
       let pct = 0;
       const t = setInterval(() => {
-        pct += Math.floor(Math.random() * 9) + 6;
+        pct += Math.floor(Math.random() * 11) + 8;
         if (pct >= 100) {
           pct = 100;
           clearInterval(t);
-          setTimeout(() => loader.classList.add('fade-out'), 200);
+          setTimeout(() => loader.classList.add('fade-out'), 180);
         }
         pctEl.textContent = `${pct}%`;
         barEl.style.width = `${pct}%`;
-      }, 45);
+      }, 42);
     })();
 
     const params = new URLSearchParams(window.location.search);
-    const leadId = params.get('leadId') || '';
+    const isAdminPreview = params.get('admin') === 'true';
+    const urlLeadId = params.get('leadId') || '';
+    if (urlLeadId) localStorage.setItem('seryx_lead_id', urlLeadId);
+    const leadId = urlLeadId || localStorage.getItem('seryx_lead_id') || '';
     const tipo = (params.get('type') || 'CONSULTORIA').toUpperCase();
+
+    function appendLeadParam(path) {
+      if (!leadId) return path;
+      const sep = path.includes('?') ? '&' : '?';
+      return `${path}${sep}leadId=${encodeURIComponent(leadId)}`;
+    }
+
+    function reportarProgreso(progress, step) {
+      if (!leadId || isAdminPreview) return;
+      try {
+        fetch(`${API_URL}/api/outreach/progress`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ leadId, progress, step }),
+          keepalive: true
+        }).catch(() => {});
+      } catch {}
+    }
 
     if (leadId) document.getElementById('lead-badge').textContent = leadId;
     document.getElementById('video-type-pill').textContent = tipo;
+
+    document.getElementById('btn-go-calc')?.addEventListener('click', () => {
+      window.location.href = appendLeadParam('/calculadora.html');
+    });
+    document.getElementById('btn-go-agent')?.addEventListener('click', () => {
+      window.location.href = appendLeadParam('/agente.html');
+    });
 
     const videoSrc = document.getElementById('main-video-src');
     const videoEl = document.getElementById('main-demo-video');
@@ -254,16 +706,35 @@
       videoSrc.src = '/video/producto.mp4';
       document.getElementById('video-title').textContent = 'Demo SERYX • Sistema Completo';
       document.getElementById('video-desc').textContent = 'Alertas en tiempo real a Slack/Push y recuperación automática de clientes que abandonan por error.';
+      document.getElementById('reel-label').textContent = 'REEL • SISTEMA COMPLETO';
     } else {
       videoSrc.src = '/video/consultoria.mp4';
     }
     videoEl.load();
 
-        const PLANS = {
-      CONSULTORIA_450: { amount: 450,  label: 'PAGAR $450 USD CON KUNFUPAY ➔' },
-      SERYX_RESTANTE:  { amount: 1050, label: 'PAGAR RESTANTE ($1,050) CON KUNFUPAY ➔' },
-      SERYX_1500:      { amount: 1500, label: 'PAGAR $1,500 USD CON KUNFUPAY ➔' },
-      SERYX_2750:      { amount: 2750, label: 'PAGAR $2,750 USD CON KUNFUPAY ➔' }
+    videoEl.addEventListener('loadedmetadata', () => {
+      const dur = Math.floor(videoEl.duration || 0);
+      if (dur > 0) {
+        const m = String(Math.floor(dur / 60)).padStart(2, '0');
+        const s = String(dur % 60).padStart(2, '0');
+        document.getElementById('reel-duration').textContent = `${m}:${s} • MP4`;
+      }
+    });
+
+    let video50Sent = false;
+    videoEl.addEventListener('timeupdate', () => {
+      if (video50Sent || !videoEl.duration) return;
+      if (videoEl.currentTime / videoEl.duration >= 0.5) {
+        video50Sent = true;
+        reportarProgreso(60, 'VIDEO_50');
+      }
+    });
+
+    const PLANS = {
+      CONSULTORIA_450: { amount: 450,  name: 'AUDITORÍA 24H',       totalTxt: '$450 USD',   label: 'PAGAR $450 USD CON KUNFUPAY ➔' },
+      SERYX_RESTANTE:  { amount: 1050, name: 'SALDO RESTANTE',      totalTxt: '$1,050 USD', label: 'PAGAR RESTANTE ($1,050) CON KUNFUPAY ➔' },
+      SERYX_1500:      { amount: 1500, name: 'LICENCIA CUPOS 1–2',  totalTxt: '$1,500 USD', label: 'PAGAR $1,500 USD CON KUNFUPAY ➔' },
+      SERYX_2750:      { amount: 2750, name: 'LICENCIA CUPOS 3–10', totalTxt: '$2,750 USD', label: 'PAGAR $2,750 USD CON KUNFUPAY ➔' }
     };
 
     const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
@@ -274,37 +745,74 @@
     }
 
     let activePlan = PLANS[urlPlan] ? urlPlan : (yaPago450 ? 'SERYX_RESTANTE' : 'CONSULTORIA_450');
+    let backupRedirectTimer = null;
 
-    function seleccionarPlan(planKey) {
-      if (!PLANS[planKey]) return;
-      activePlan = planKey;
-      document.querySelectorAll('.plan-opt').forEach((b) => {
-        b.classList.toggle('active', b.dataset.plan === planKey);
-      });
-      document.getElementById('btn-pay-kunfu').textContent = PLANS[planKey].label;
+    function ocultarAvisoBackup() {
+      clearInterval(backupRedirectTimer);
+      backupRedirectTimer = null;
+      document.getElementById('backup-pay-notice')?.classList.add('hidden');
     }
 
-    seleccionarPlan(activePlan);
+    function seleccionarPlan(planKey, esAccionUsuario = false) {
+      if (!PLANS[planKey]) return;
+      activePlan = planKey;
+      ocultarAvisoBackup();
 
-    // Si viene desde Calculadora o Agente con un plan elegido, baja directo al bloque de pago
+      document.querySelectorAll('.plan-opt').forEach((b) => {
+        const isActive = b.dataset.plan === planKey;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+
+      document.getElementById('summary-plan-name').textContent = PLANS[planKey].name;
+      document.getElementById('summary-total').textContent = PLANS[planKey].totalTxt;
+
+      const payBtn = document.getElementById('btn-pay-kunfu');
+      if (!payBtn.disabled) payBtn.textContent = PLANS[planKey].label;
+
+      if (esAccionUsuario) reportarProgreso(72, 'PLAN_SELECTED');
+    }
+
+    seleccionarPlan(activePlan, false);
+    reportarProgreso(40, 'FLOW_OPENED');
+
     if (urlPlan) {
       setTimeout(() => {
-        document.getElementById('step-payment')?.scrollIntoView({ behavior: 'smooth' });
-      }, 900);
+        document.getElementById('step-payment')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 850);
     }
 
     function mostrarToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 2800);
+      clearTimeout(window._flujoToast);
+      window._flujoToast = setTimeout(() => t.classList.add('hidden'), 3000);
     }
 
-    document.querySelectorAll('.plan-opt').forEach((btn) => {
-      btn.addEventListener('click', () => seleccionarPlan(btn.dataset.plan));
+    function restaurarBotonPago() {
+      const btn = document.getElementById('btn-pay-kunfu');
+      if (!btn) return;
+      btn.disabled = false;
+      btn.textContent = PLANS[activePlan].label;
+    }
+
+    window.addEventListener('pageshow', () => {
+      ocultarAvisoBackup();
+      restaurarBotonPago();
     });
 
-    // CONEXIÓN CON TU BACKEND -> KUNFUPAY CHECKOUT
+    document.querySelectorAll('.plan-opt').forEach((btn) => {
+      btn.addEventListener('click', () => seleccionarPlan(btn.dataset.plan, true));
+    });
+
+    document.getElementById('pay-email')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btn-pay-kunfu')?.click();
+      }
+    });
+
     document.getElementById('btn-pay-kunfu').addEventListener('click', async () => {
       const okPriv = document.getElementById('chk-privacy').checked;
       const okTerm = document.getElementById('chk-terms').checked;
@@ -318,9 +826,11 @@
         return mostrarToast('Escribe un correo válido para enviarte tu API Key.');
       }
 
+      ocultarAvisoBackup();
       const btn = document.getElementById('btn-pay-kunfu');
       btn.disabled = true;
-      btn.textContent = 'Conectando con KunfuPay...';
+      btn.textContent = 'CONECTANDO CON KUNFUPAY...';
+      reportarProgreso(94, 'CHECKOUT_INITIATED');
 
       try {
         const res = await fetch(`${API_URL}/api/pay/kunfupay/create`, {
@@ -335,17 +845,42 @@
           })
         });
         const data = await res.json();
-        if (data.ok && data.checkoutUrl) {
+        const urlOk = data.checkoutUrl && /^https?:\/\//i.test(data.checkoutUrl);
+
+        if (data.ok && urlOk) {
+          if (data.fallback || data.provider === 'backup' || data.manualVerify) {
+            const box = document.getElementById('backup-pay-notice');
+            const textEl = document.getElementById('backup-pay-text');
+            const linkEl = document.getElementById('backup-pay-link');
+            linkEl.href = data.checkoutUrl;
+            box.classList.remove('hidden');
+
+            let secs = 3;
+            textEl.textContent = `Usando enlace de pago alternativo (${PLANS[activePlan].totalTxt}). Redirigiendo en ${secs}s... Al completar, validamos y enviamos tu API Key a ${email}.`;
+            restaurarBotonPago();
+            btn.textContent = 'REDIRIGIENDO AL PAGO...';
+
+            backupRedirectTimer = setInterval(() => {
+              secs--;
+              if (secs <= 0) {
+                clearInterval(backupRedirectTimer);
+                backupRedirectTimer = null;
+                window.location.href = data.checkoutUrl;
+              } else {
+                textEl.textContent = `Usando enlace de pago alternativo (${PLANS[activePlan].totalTxt}). Redirigiendo en ${secs}s... Al completar, validamos y enviamos tu API Key a ${email}.`;
+              }
+            }, 1000);
+            return;
+          }
+
           window.location.href = data.checkoutUrl;
         } else {
           mostrarToast(data.error || 'No se pudo iniciar la pasarela.');
-          btn.disabled = false;
-          btn.textContent = PLANS[activePlan].label;
+          restaurarBotonPago();
         }
       } catch {
         mostrarToast('Error conectando con el servidor de pagos.');
-        btn.disabled = false;
-        btn.textContent = PLANS[activePlan].label;
+        restaurarBotonPago();
       }
     });
   </script>
