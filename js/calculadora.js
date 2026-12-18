@@ -1,7 +1,6 @@
 /**
  * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
- * Desglose real de botones, formularios, cargas lentas, % avance y % salida.
- * Auto-encola y redirige a Supervisor cuando detecta fallos reales en una web.
+ * Desglose real + % avance/salida + reporte automático de progreso al embudo SERYX.
  */
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
@@ -108,6 +107,31 @@
     return typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
   }
 
+  function obtenerLeadIdParaTracking() {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('leadId');
+    if (fromUrl) {
+      localStorage.setItem('seryx_lead_id', fromUrl);
+      return fromUrl;
+    }
+    const sesion = getSesion();
+    if (sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR') return '';
+    return localStorage.getItem('seryx_lead_id') || '';
+  }
+
+  function reportarProgreso(progress, step) {
+    const leadId = obtenerLeadIdParaTracking();
+    if (!leadId) return;
+    try {
+      fetch(`${API_URL}/api/outreach/progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId, progress, step }),
+        keepalive: true
+      }).catch(() => {});
+    } catch {}
+  }
+
   function limpiarClaveStaff() {
     const raw = localStorage.getItem('seryx_staff_key') || '';
     const cleaned = raw.replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '').trim();
@@ -134,7 +158,7 @@
   }
 
   function appendLeadParam(basePath) {
-    const leadId = localStorage.getItem('seryx_lead_id') || '';
+    const leadId = obtenerLeadIdParaTracking();
     if (!leadId) return basePath;
     const sep = basePath.includes('?') ? '&' : '?';
     return `${basePath}${sep}leadId=${encodeURIComponent(leadId)}`;
@@ -159,7 +183,6 @@
     }
   }
 
-  // Convierte cualquier respuesta (actual o futura de /api/audit/scan) a un esquema detallado consistente
   function construirDetalleAuditoria(scan) {
     const m = scan.metrics || {};
     const d = scan.details || {};
@@ -186,7 +209,6 @@
     const ttfbMs = Number(m.ttfbMs) || 0;
     const leakRate = Number(m.leakRate) || 0;
 
-    // Respaldo descriptivo si el backend aún no manda los arrays detallados
     const btnItems = brokenButtonsList.length
       ? brokenButtonsList
       : (brokenButtons > 0
@@ -215,7 +237,6 @@
       mobileIssues > 0 ||
       slowLoad;
 
-    // Porcentaje estimado de salida por fallos (exitPct) y hasta dónde avanza el cliente (progressPct)
     let exitPct = Number(m.exitPct);
     if (!Number.isFinite(exitPct) || exitPct <= 0) {
       const calcLeak = leakRate > 0
@@ -228,17 +249,11 @@
 
     let progressPct = Number(m.progressPct);
     if (!Number.isFinite(progressPct) || progressPct <= 0) {
-      if (!hasFailures) {
-        progressPct = 100;
-      } else if (slowLoad && brokenButtons === 0 && formItems.length === 0) {
-        progressPct = 28; // Se caen temprano por carga lenta
-      } else if (brokenButtons > 0 && formItems.length === 0) {
-        progressPct = 55; // Avanzan a mitad del recorrido y topan con botón muerto
-      } else if (formItems.length > 0) {
-        progressPct = 74; // Llegan al formulario final y abandonan ahí
-      } else {
-        progressPct = 65;
-      }
+      if (!hasFailures) progressPct = 100;
+      else if (slowLoad && brokenButtons === 0 && formItems.length === 0) progressPct = 28;
+      else if (brokenButtons > 0 && formItems.length === 0) progressPct = 55;
+      else if (formItems.length > 0) progressPct = 74;
+      else progressPct = 65;
       if (slowLoad && formItems.length > 0) progressPct = Math.max(40, progressPct - 18);
     } else {
       progressPct = clampPct(progressPct, 5, 100);
@@ -338,7 +353,6 @@
 
     document.getElementById('r-site-label').textContent = `Web analizada: ${payload.scannedUrl || payload.website}`;
 
-    // Barras de Avance vs. Salida
     const progressPct = clampPct(payload.progressPct ?? 100, 0, 100);
     const exitPct = clampPct(payload.exitPct ?? Math.round((payload.leakRate || 0) * 100), 0, 95);
     document.getElementById('progress-pct-val').textContent = `${progressPct}%`;
@@ -346,7 +360,6 @@
     document.getElementById('exit-pct-val').textContent = `${exitPct}%`;
     document.getElementById('exit-pct-bar').style.width = `${exitPct}%`;
 
-    // Aviso si el escáner cayó en fallback offline
     const noteEl = document.getElementById('scan-status-note');
     if (noteEl) {
       if (payload.isFallback) {
@@ -357,7 +370,6 @@
       }
     }
 
-    // 1. Botones
     setTag(
       document.getElementById('scan-buttons'),
       `${payload.brokenButtons} detectados`,
@@ -367,7 +379,6 @@
       ? btnItems.map(formatItemHtml).join('')
       : '<li class="detail-empty">✓ Sin botones ni enlaces rotos detectados en la vista inicial.</li>';
 
-    // 2. Formularios
     setTag(
       document.getElementById('scan-forms'),
       formItems.length
@@ -379,7 +390,6 @@
       ? formItems.map(formatItemHtml).join('')
       : '<li class="detail-empty">✓ Sin fricciones críticas detectadas en formularios.</li>';
 
-    // 3. Carga lenta / móvil
     const loadLabel = payload.ttfbMs
       ? `${(payload.ttfbMs / 1000).toFixed(1)}s carga • ${plural(payload.mobileIssues, 'alerta', 'alertas')}`
       : `${plural(payload.mobileIssues, 'alerta móvil', 'alertas móviles')}`;
@@ -392,7 +402,6 @@
       ? loadItems.map(formatItemHtml).join('')
       : '<li class="detail-empty">✓ Velocidad inicial y estructura móvil dentro de rango.</li>';
 
-    // 4. Resumen técnico
     const totalAlerts = Number(payload.totalAlerts) || (payload.brokenButtons + formItems.length + loadItems.length);
     setTag(
       document.getElementById('scan-total-issues'),
@@ -405,7 +414,6 @@
       : [payload.auditSummary || 'Sin hallazgos adicionales registrados.'];
     findingsList.innerHTML = items.map((f) => `<li>${esc(f)}</li>`).join('');
 
-    // 5. Bloque financiero + comparativa
     document.getElementById('r-monthly-loss').textContent = `$${payload.monthlyLoss.toLocaleString()}/mes`;
     document.getElementById('r-annual-loss').textContent = `$${payload.annualLoss.toLocaleString()}/año`;
     document.getElementById('r-lost-clients').textContent = plural(payload.lostClientsMonth, 'cliente', 'clientes');
@@ -426,7 +434,6 @@
     aplicarEstadoBloqueo(estaDesbloqueado());
   }
 
-  // Guarda la web con fallo en la tabla del rol (localStorage + intenta backend si ya existe la ruta)
   async function registrarFalloParaTabla(role, payload) {
     const targetKey = `seryx_audit_pending_${role}`;
     const urlKey = normalizeUrlKey(payload.scannedUrl || payload.website);
@@ -441,11 +448,9 @@
     const prefix = role === 'ADMIN' ? 'ADM' : 'SUP';
     let leadId = `${prefix}-${Date.now().toString(36).slice(-4).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
 
-    // Reutiliza el ID si esa misma web ya estaba pendiente
     const dupIdx = existing.findIndex((r) => normalizeUrlKey(r.website) === urlKey);
     if (dupIdx >= 0) leadId = existing[dupIdx].leadId || leadId;
 
-    // Intento silencioso de persistir en MongoDB si el endpoint ya está desplegado
     const staffKey = limpiarClaveStaff();
     if (staffKey) {
       try {
@@ -470,9 +475,7 @@
           const data = await res.json();
           if (data?.leadId) leadId = data.leadId;
         }
-      } catch {
-        // Sin bloquear: queda guardado en localStorage y aparece inmediato en la tabla
-      }
+      } catch {}
     }
 
     const row = {
@@ -524,9 +527,7 @@
       });
       const data = await res.json();
       if (data.ok && data.metrics) return { ...data, isFallback: false };
-    } catch {
-      // Fallback conservador si Render está despertando
-    }
+    } catch {}
     return {
       ok: true,
       isFallback: true,
@@ -603,7 +604,9 @@
     btnNext.disabled = false;
     pintarResultados(payload);
 
-    // Flujo automático según rol (solo si el escaneo fue REAL y encontró fallos)
+    // Avance real del prospecto al ver resultados (50%)
+    reportarProgreso(50, 'CALC_RESULTS');
+
     const sesion = getSesion();
     if (!payload.isFallback && payload.hasFailures) {
       if (sesion?.role === 'SUPERVISOR') {
@@ -626,6 +629,8 @@
       if (!raw) { inputEl.focus(); return; }
       answers[s.key] = parseFloat(raw);
     }
+
+    if (currentStep === 0) reportarProgreso(35, 'CALC_STARTED');
 
     if (currentStep < STEPS.length - 1) {
       currentStep++;
@@ -661,10 +666,12 @@
   });
 
   document.getElementById('btn-unlock-450')?.addEventListener('click', () => {
+    reportarProgreso(75, 'UNLOCK_450_CLICK');
     window.location.href = appendLeadParam('/flujo.html?plan=CONSULTORIA_450&from=calc');
   });
 
   document.getElementById('btn-goto-restante')?.addEventListener('click', () => {
+    reportarProgreso(90, 'CHECKOUT_RESTANTE_CLICK');
     window.location.href = appendLeadParam('/flujo.html?plan=SERYX_RESTANTE');
   });
 
@@ -684,7 +691,6 @@
     renderStep();
   });
 
-  // VOZ A TEXTO
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   btnMic?.addEventListener('click', () => {
     if (!SpeechRec) { voiceHint.textContent = 'Voz no soportada aquí'; return; }
@@ -717,7 +723,6 @@
     rec.start();
   });
 
-  // VOLVER AL PANEL CORRECTO
   document.getElementById('btn-calc-back')?.addEventListener('click', () => {
     clearRedirectTimer();
     const sesion = getSesion();
@@ -726,9 +731,9 @@
     else window.location.href = '/flujo.html';
   });
 
-  // Si vuelve de pagar los $450 y ya tenía datos calculados, abre directo el resultado desbloqueado
   const saved = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
   if (saved && estaDesbloqueado()) {
+    reportarProgreso(80, 'AUDIT_UNLOCKED');
     pintarResultados(saved);
   } else {
     renderStep();
