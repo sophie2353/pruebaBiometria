@@ -1,8 +1,10 @@
 /**
  * SERYX - Motor del Agente en Vivo (js/agente.js)
- * Multi-pregunta (SERYX_BRAIN) + Replay 0 KB + Voz TTS por cola (sin cortes) + Fonética "sérics".
+ * Multi-pregunta + Replay 0 KB + Voz TTS por cola ("sérics") + tracking automático de progreso.
  */
 (() => {
+  const API_URL = 'https://apisimulacion-3re4.onrender.com';
+
   const orb = document.getElementById('agent-orb');
   const replayBox = document.getElementById('agent-replay');
   const replayLoading = document.getElementById('replay-loading');
@@ -28,7 +30,6 @@
   let consultaCount = 0;
   let typeTimer = null;
 
-  // Estado TTS persistente (evita GC a mitad del texto y colisiones de cancelación)
   let audioUnlocked = false;
   let pendingSpeech = null;
   let speechJobId = 0;
@@ -44,6 +45,35 @@
     calcData = null;
   }
   const yaPago450 = localStorage.getItem('seryx_audit_unlocked') === 'true';
+
+  function getSesion() {
+    return typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+  }
+
+  function obtenerLeadIdParaTracking() {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('leadId');
+    if (fromUrl) {
+      localStorage.setItem('seryx_lead_id', fromUrl);
+      return fromUrl;
+    }
+    const sesion = getSesion();
+    if (sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR') return '';
+    return localStorage.getItem('seryx_lead_id') || '';
+  }
+
+  function reportarProgreso(progress, step) {
+    const leadId = obtenerLeadIdParaTracking();
+    if (!leadId) return;
+    try {
+      fetch(`${API_URL}/api/outreach/progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId, progress, step }),
+        keepalive: true
+      }).catch(() => {});
+    } catch {}
+  }
 
   function detenerReplay() {
     replayTimers.forEach((id) => clearTimeout(id));
@@ -127,7 +157,6 @@
     tick();
   }
 
-  // SELECCIÓN DE VOZ EN ESPAÑOL
   function elegirVozEspanol() {
     if (cachedVoice) return cachedVoice;
     if (!('speechSynthesis' in window)) return null;
@@ -150,7 +179,6 @@
     });
   }
 
-  // NORMALIZACIÓN FONÉTICA: fuerza "SÉ-rics" y limpia símbolos que traban el TTS
   function normalizarFonetica(texto) {
     return String(texto || '')
       .replace(/\bS[\s.\-]*E[\s.\-]*R[\s.\-]*Y[\s.\-]*X\b/gi, 'sérics')
@@ -163,7 +191,6 @@
       .trim();
   }
 
-  // DIVIDE EL TEXTO EN FRAGMENTOS CORTOS (EVITA EL CORTE DE ~15s EN MÓVIL/CHROME)
   function dividirEnFragmentos(texto, maxLen = 165) {
     const limpio = String(texto || '').replace(/\n+/g, '. ').replace(/\s{2,}/g, ' ').trim();
     if (!limpio) return [];
@@ -180,7 +207,6 @@
         continue;
       }
 
-      // Si una oración sola es demasiado larga, parte por comas o punto y coma
       const clausulas = oracion.match(/[^,;]+[,;]*/g) || [oracion];
       let actual = '';
 
@@ -200,7 +226,6 @@
         if (clausula.length <= maxLen) {
           actual = clausula;
         } else {
-          // Último recurso: partir por palabras
           const palabras = clausula.split(' ');
           let linea = '';
           for (const p of palabras) {
@@ -217,7 +242,6 @@
       if (actual) bloques.push(actual);
     }
 
-    // Une fragmentos muy cortitos con el anterior para evitar pausas artificiales
     const salida = [];
     for (const b of bloques) {
       if (salida.length && b.length < 40 && (salida[salida.length - 1].length + b.length + 1) <= maxLen) {
@@ -240,7 +264,6 @@
     orb?.classList.remove('speaking');
   }
 
-  // VOZ A TEXTO ANTI-FREEZE
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
 
@@ -310,7 +333,6 @@
     }
   }
 
-  // DESBLOQUEO DE AUDIO SIN CANCELAR LO QUE YA ESTÁ SONANDO
   function desbloquearAudioNavegador() {
     if (audioUnlocked || !('speechSynthesis' in window)) return;
     audioUnlocked = true;
@@ -357,7 +379,7 @@
 
       const chunk = speechQueue.shift();
       const utter = new SpeechSynthesisUtterance(chunk);
-      currentUtterance = utter; // Evita garbage collection a mitad de frase
+      currentUtterance = utter;
       utter.lang = voz?.lang || 'es-ES';
       if (voz) utter.voice = voz;
       utter.rate = 1.03;
@@ -393,7 +415,6 @@
           }
           return;
         }
-        // Si falló un fragmento suelto en medio de la cola, sigue con el siguiente
         hablarSiguiente();
       };
 
@@ -415,7 +436,6 @@
       pendingSpeech = null;
     }
 
-    // Si acaba de cancelar una voz activa, deja 60ms para evitar que Android descarte el nuevo speak()
     if (estabaHablando) {
       setTimeout(() => { if (myJobId === speechJobId) hablarSiguiente(); }, 60);
     } else {
@@ -428,7 +448,13 @@
     detenerReplay();
     pendingSpeech = null;
     detenerVoz();
-    window.location.href = yaPago450 ? '/flujo.html?plan=SERYX_RESTANTE' : '/flujo.html?plan=SERYX_1500';
+    reportarProgreso(92, 'AGENT_CHECKOUT_CLICK');
+
+    const leadId = obtenerLeadIdParaTracking();
+    const plan = yaPago450 ? 'SERYX_RESTANTE' : 'SERYX_1500';
+    window.location.href = leadId
+      ? `/flujo.html?plan=${plan}&leadId=${encodeURIComponent(leadId)}`
+      : `/flujo.html?plan=${plan}`;
   }
 
   function renderQuickReplies(options = [], showPayButton = false) {
@@ -468,7 +494,11 @@
     }
 
     const resp = window.SERYX_BRAIN.responder(texto, calcData, consultaCount);
-    if (!esInicioAutomatico) consultaCount++;
+    if (!esInicioAutomatico) {
+      consultaCount++;
+      if (consultaCount === 1) reportarProgreso(80, 'AGENT_Q1');
+      else if (consultaCount >= 2) reportarProgreso(85, 'AGENT_ENGAGED');
+    }
 
     if (resp.showReplay && calcData) iniciarReplay(calcData);
     else detenerReplay();
@@ -504,13 +534,15 @@
     pendingSpeech = null;
     detenerVoz();
 
-    const sesion = typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
+    const sesion = getSesion();
     if (sesion?.role === 'ADMIN') window.location.href = '/admin.html';
     else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
     else window.location.href = '/calculadora.html';
   });
 
-  // Arranque inicial
+  // Marca automáticamente 75% (dentro de seguimiento 72h) al entrar con leadId
+  reportarProgreso(75, 'AGENT_OPENED');
+
   if (calcData) {
     iniciarReplay(calcData);
     stateEl.textContent = `Diagnóstico de ${calcData.website} cargado`;
