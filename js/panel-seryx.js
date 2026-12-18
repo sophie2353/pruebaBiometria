@@ -28,8 +28,28 @@
   const COPY_MAP = new Map();
   const PENDING_KEY = `seryx_audit_pending_${ROLE}`;
   const QUEUED_LOCAL_KEY = `seryx_audit_queued_local_${ROLE}`;
+  const SENT_LOCAL_KEY = `seryx_sent_${ROLE}`;
+  const SEG_DONE_LOCAL_KEY = `seryx_seg_done_${ROLE}`;
   let pendingRows = [];
   let queuedRows = [];
+
+  const STEP_LABELS = {
+    LINK_OPENED: 'Abrió link',
+    CALC_STARTED: 'Inició calc.',
+    CALC_RESULTS: 'Vio diagnóstico',
+    UNLOCK_450_CLICK: 'Clic en $450',
+    AUDIT_UNLOCKED: 'Desbloqueó $450',
+    AGENT_OPENED: 'Abrió Agente',
+    AGENT_Q1: '1ra preg. Agente',
+    AGENT_ENGAGED: '2+ preg. Agente',
+    CHECKOUT_RESTANTE_CLICK: 'Clic $1,050',
+    AGENT_CHECKOUT_CLICK: 'Clic Checkout',
+    PAID: 'Pagó'
+  };
+
+  function etiquetaPaso(step) {
+    return STEP_LABELS[String(step || '').trim()] || '';
+  }
 
   function esc(val) {
     return String(val ?? '')
@@ -147,11 +167,10 @@
     });
   });
 
-  // 5. CONSTRUCCIÓN DE ENLACE LEAD + MENSAJES EN FRÍO
+  // 5. CONSTRUCCIÓN DE ENLACE LEAD (/v/:leadId PARA TRACKING) + MENSAJES EN FRÍO
   function buildLeadLink(l) {
     if (l.leadUrl) return l.leadUrl;
-    const base = window.location.origin || '';
-    return `${base}/calculadora.html?leadId=${encodeURIComponent(l.leadId || '')}`;
+    return `${API_URL}/v/${encodeURIComponent(l.leadId || '')}`;
   }
 
   function buildAuditText(l) {
@@ -190,7 +209,6 @@
     return { ig: igMsg, linkedin: liMsg };
   }
 
-  // Compatibilidad con botones antiguos
   window.copiarTexto = (txt, btn) => copiarConFallback(txt, btn);
   window.copiarMensaje = (tipo, empresa, btn) => {
     const emp = empresa || 'tu web';
@@ -200,7 +218,7 @@
     copiarConFallback(msg, btn);
   };
 
-  // 6. ALMACENAMIENTO LOCAL DE LA TABLA DE FALLOS (PENDIENTES + EN COLA CRON)
+  // 6. ALMACENAMIENTO LOCAL DE BORRADORES Y FALLBACKS
   function leerArrayLocal(storageKey) {
     try {
       const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -216,6 +234,18 @@
 
   function guardarQueuedLocal() {
     localStorage.setItem(QUEUED_LOCAL_KEY, JSON.stringify(queuedRows));
+  }
+
+  function quitarDeLocal(storageKey, valuesToRemove = []) {
+    const current = leerArrayLocal(storageKey);
+    const filtered = current.filter((v) => !valuesToRemove.includes(v));
+    localStorage.setItem(storageKey, JSON.stringify(filtered));
+  }
+
+  function agregarALocal(storageKey, val) {
+    const current = leerArrayLocal(storageKey);
+    if (!current.includes(val)) current.push(val);
+    localStorage.setItem(storageKey, JSON.stringify(current));
   }
 
   function normalizarFilaPendiente(r, idx) {
@@ -265,6 +295,19 @@
 
     pendingRows = Array.from(map.values());
     guardarPendingLocal();
+  }
+
+  function estaSeguimientoCompletadoEnBD(l) {
+    if (!l) return false;
+    const p = Number(l.progress) || 0;
+    if (p > 80) return Boolean(l.followUp7dDone);
+    if (p >= 70) return Boolean(l.followUp72hDone);
+    return Boolean(l.followUp72hDone || l.followUp7dDone);
+  }
+
+  function esVencidoCron(l, tier) {
+    if (typeof l.cronDue === 'boolean') return l.cronDue;
+    return tier === '7d' ? Boolean(l.followUp7dNotified) : Boolean(l.followUp72hNotified);
   }
 
   function renderAuditTable() {
@@ -340,9 +383,10 @@
     }
 
     listEl.innerHTML = queuedRows.map((l) => {
+      const canalRaw = l.outreachChannel || l.channel || '';
       const canal = ES_ADMIN
         ? 'GMAIL'
-        : (l.channel === 'instagram_linkedin' ? 'IG + LINKEDIN' : 'SOLO IG');
+        : (canalRaw === 'instagram_linkedin' ? 'IG + LINKEDIN' : 'SOLO IG');
       const contacto = ES_ADMIN ? (l.email || 'Sin correo') : (l.instagram || 'Sin IG');
       const ubicacion = [l.niche, l.city, l.country].filter(Boolean).join(' • ') || 'Sin clasificar';
       const localTag = l._localOnly ? ' (borrador local)' : '';
@@ -358,7 +402,7 @@
     }).join('');
   }
 
-  // Listeners de la tabla editable (no re-renderiza al escribir para no perder el foco en móvil)
+  // Listeners de la tabla editable (no re-renderiza al escribir para no perder foco en móvil)
   const auditBody = document.getElementById('audit-table-body');
   auditBody?.addEventListener('input', (e) => {
     const tr = e.target.closest('tr[data-row-idx]');
@@ -443,7 +487,6 @@
       });
 
       if (res.status === 404) {
-        // Backend aún no actualizado en Render -> borrador local honesto
         queuedRows = [...items.map((it) => ({ ...it, _localOnly: true })), ...queuedRows];
         guardarQueuedLocal();
         pendingRows = pendingRows.filter((r) => !idsEnviados.has(r.leadId));
@@ -484,26 +527,59 @@
       const txt = COPY_MAP.get(btn.dataset.copyKey) || '';
       copiarConFallback(txt, btn);
     } else if (action === 'mark-sent') {
-      window.marcarEnviadoLocal(btn.dataset.leadId, btn);
+      window.marcarEnviadoLocal(btn.dataset.leadId, btn, btn.dataset.channel || '');
     } else if (action === 'positive') {
       window.marcarPositivo(btn.dataset.leadId);
     } else if (action === 'discard') {
       window.descartarLead(btn.dataset.leadId);
     } else if (action === 'seg-done') {
-      window.marcarSeguimientoListo(btn.dataset.leadId);
+      window.marcarSeguimientoListo(btn.dataset.leadId, btn.dataset.tier || '72h', btn);
     }
   });
 
-  // 8. ACCIONES SOBRE LEADS
-  window.marcarEnviadoLocal = (leadId, btn) => {
-    const done = leerArrayLocal(`seryx_sent_${ROLE}`);
-    if (!done.includes(leadId)) done.push(leadId);
-    localStorage.setItem(`seryx_sent_${ROLE}`, JSON.stringify(done));
+  // 8. ACCIONES SOBRE LEADS (PERSISTIDAS EN MONGODB CON FALLBACK LOCAL)
+  window.marcarEnviadoLocal = async (leadId, btn, channel = '') => {
+    const prevText = btn?.textContent || 'Marcar Enviado';
     if (btn) {
-      btn.textContent = '✓ Enviado';
       btn.disabled = true;
+      btn.textContent = '⏳...';
     }
-    mostrarToast(`${leadId} marcado como contactado`);
+
+    try {
+      const res = await staffFetch(`${API_URL}/api/outreach/mark-sent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leadId,
+          sent: true,
+          channel: ES_ADMIN ? 'gmail' : channel
+        })
+      });
+
+      if (res.status === 404) {
+        agregarALocal(SENT_LOCAL_KEY, leadId);
+        if (btn) btn.textContent = '✓ Enviado';
+        mostrarToast(`${leadId} guardado local (falta desplegar mark-sent)`);
+        return;
+      }
+
+      const data = await res.json();
+      if (data.ok) {
+        quitarDeLocal(SENT_LOCAL_KEY, [leadId]);
+        if (btn) btn.textContent = '✓ Enviado';
+        mostrarToast(`✅ ${leadId} marcado como enviado en BD`);
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = prevText;
+        }
+        mostrarToast(`❌ ${data.error || 'No se pudo guardar enviado'}`);
+      }
+    } catch {
+      agregarALocal(SENT_LOCAL_KEY, leadId);
+      if (btn) btn.textContent = '✓ Enviado';
+      mostrarToast(`${leadId} marcado local (sin conexión a Render)`);
+    }
   };
 
   window.marcarPositivo = async (leadId) => {
@@ -515,7 +591,8 @@
       });
       const data = await res.json();
       if (data.ok) {
-        mostrarToast(`✅ Link enviado a ${leadId} y seguimiento activo`);
+        const pct = Number(data.progress) || 0;
+        mostrarToast(`✅ ${leadId} aceptó el link (avance actual: ${pct}%). Entra a seguimiento al pasar +70%.`);
         cargarLeads();
       } else {
         mostrarToast(`❌ ${data.error || 'No se pudo actualizar el lead'}`);
@@ -542,17 +619,48 @@
     }
   };
 
-  window.marcarSeguimientoListo = (leadId) => {
-    const done = leerArrayLocal(`seryx_seg_done_${ROLE}`);
-    if (!done.includes(leadId)) done.push(leadId);
-    localStorage.setItem(`seryx_seg_done_${ROLE}`, JSON.stringify(done));
-    mostrarToast(`✓ Seguimiento de ${leadId} completado`);
-    cargarLeads();
+  window.marcarSeguimientoListo = async (leadId, tier = '72h', btn = null) => {
+    const safeTier = tier === '7d' ? '7d' : '72h';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+    }
+
+    try {
+      const res = await staffFetch(`${API_URL}/api/outreach/followup-done`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId, tier: safeTier, done: true })
+      });
+
+      if (res.status === 404) {
+        agregarALocal(SEG_DONE_LOCAL_KEY, `${leadId}:${safeTier}`);
+        mostrarToast(`✓ ${leadId} listo local (falta desplegar followup-done)`);
+        cargarLeads();
+        return;
+      }
+
+      const data = await res.json();
+      if (data.ok) {
+        quitarDeLocal(SEG_DONE_LOCAL_KEY, [leadId, `${leadId}:${safeTier}`]);
+        mostrarToast(`✓ Seguimiento ${safeTier.toUpperCase()} de ${leadId} guardado en BD`);
+        cargarLeads();
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '✓ Marcar Listo';
+        }
+        mostrarToast(`❌ ${data.error || 'No se pudo guardar el seguimiento'}`);
+      }
+    } catch {
+      agregarALocal(SEG_DONE_LOCAL_KEY, `${leadId}:${safeTier}`);
+      mostrarToast(`✓ ${leadId} guardado local (sin conexión a Render)`);
+      cargarLeads();
+    }
   };
 
   // 9. CARGAR LEADS DESDE RENDER (AISLADO POR ROLE)
   async function cargarLeads() {
-    // Render inmediato de borradores locales mientras Render responde
     mergePendientes([]);
     queuedRows = leerArrayLocal(QUEUED_LOCAL_KEY);
     renderAuditTable();
@@ -563,7 +671,6 @@
       const data = await res.json();
       if (!data.ok) return;
 
-      // Actualiza tabla de clasificación y cola CRON si el backend ya los envía
       if (Array.isArray(data.auditPending)) {
         mergePendientes(data.auditPending);
         renderAuditTable();
@@ -574,8 +681,8 @@
         renderQueuedList();
       }
 
-      const sentLocal = leerArrayLocal(`seryx_sent_${ROLE}`);
-      const segDoneLocal = leerArrayLocal(`seryx_seg_done_${ROLE}`);
+      const sentLocal = leerArrayLocal(SENT_LOCAL_KEY);
+      const segDoneLocal = leerArrayLocal(SEG_DONE_LOCAL_KEY);
 
       // Mezcla leads devueltos por CRON (auditReady) + dailyManual existentes sin duplicar
       const mergedMap = new Map();
@@ -584,11 +691,51 @@
       });
       const daily = Array.from(mergedMap.values());
 
-      const segs = [...(data.followUp72h || []), ...(data.followUp7d || [])];
-      const active = data.activeLeads || [];
+      // Mezcla seguimientos 72h (70–80%) y Día 7 (>80%) sin duplicar
+      const segMap = new Map();
+      (data.followUp72h || []).forEach((l) => {
+        if (l?.leadId) segMap.set(l.leadId, { ...l, _tier: l.targetTier || '72h' });
+      });
+      (data.followUp7d || []).forEach((l) => {
+        if (l?.leadId) segMap.set(l.leadId, { ...l, _tier: l.targetTier || '7d' });
+      });
+      const rawSegs = Array.from(segMap.values());
 
-      const segPendientes = segs.filter((l) => !segDoneLocal.includes(l.leadId));
-      const segListos = segs.filter((l) => segDoneLocal.includes(l.leadId));
+      const active = data.activeLeads || [];
+      const segPendientes = [];
+      const segListosMap = new Map();
+
+      rawSegs.forEach((l) => {
+        const tier = l._tier || (Number(l.progress) > 80 ? '7d' : '72h');
+        const hasBackendFlag = typeof l.followUp72hDone === 'boolean' || typeof l.followUp7dDone === 'boolean';
+        const doneInDb = estaSeguimientoCompletadoEnBD(l);
+        const doneInLocal = segDoneLocal.includes(`${l.leadId}:${tier}`) || segDoneLocal.includes(l.leadId);
+
+        if (doneInDb || (!hasBackendFlag && doneInLocal)) {
+          segListosMap.set(l.leadId, l);
+        } else {
+          segPendientes.push(l);
+        }
+      });
+
+      // Carga completados persistidos en MongoDB desde activeLeads
+      active.forEach((l) => {
+        if (l?.leadId && estaSeguimientoCompletadoEnBD(l) && !segListosMap.has(l.leadId)) {
+          segListosMap.set(l.leadId, l);
+        }
+      });
+
+      // Ordena primero vencidos CRON, luego mayor %, luego más horas esperando
+      segPendientes.sort((a, b) => {
+        const dueA = esVencidoCron(a, a._tier) ? 1 : 0;
+        const dueB = esVencidoCron(b, b._tier) ? 1 : 0;
+        if (dueA !== dueB) return dueB - dueA;
+        const progDiff = (Number(b.progress) || 0) - (Number(a.progress) || 0);
+        if (progDiff !== 0) return progDiff;
+        return (Number(b.hoursElapsed) || 0) - (Number(a.hoursElapsed) || 0);
+      });
+
+      const segListos = Array.from(segListosMap.values());
 
       // KPIs Inicio
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -597,11 +744,11 @@
       setTxt('kpi-followups', segPendientes.length);
       setTxt('count-hoy', `${daily.length} hoy`);
 
-      // A) Contactos liberados por CRON (Link generado al final + sección de mensaje en frío abajo)
+      // A) Contactos liberados por CRON
       const listHoy = document.getElementById('list-hoy');
       if (listHoy) {
         listHoy.innerHTML = daily.length ? daily.map((l) => {
-          const ya = sentLocal.includes(l.leadId);
+          const ya = typeof l.sentByStaff === 'boolean' ? l.sentByStaff : sentLocal.includes(l.leadId);
           const canal = ES_ADMIN
             ? 'gmail'
             : (l.outreachChannel || l.channel || (l.linkedin ? 'instagram_linkedin' : 'instagram'));
@@ -613,6 +760,12 @@
           const msgs = buildColdMessages(l, canal);
           const ubicacion = [l.niche, l.city, l.country].filter(Boolean).join(' • ');
           const falloTxt = l.auditSummary || l.errorSummary || '';
+          const stepTxt = etiquetaPaso(l.lastStep);
+          const trackingParts = [
+            l.viewsCount > 0 ? `Clics: ${l.viewsCount}x` : '',
+            Number(l.progress) > 0 ? `Avance: ${l.progress}%` : '',
+            stepTxt
+          ].filter(Boolean).join(' • ');
 
           const kLink = setCopy(`link:${l.leadId}`, link);
           const kEmail = setCopy(`email:${l.leadId}`, l.email || '');
@@ -673,6 +826,7 @@
               </div>
               <small>${esc(l.website || '')}${ubicacion ? ' • ' + esc(ubicacion) : ''}</small>
               <small>${ES_ADMIN ? esc(l.email || 'Sin correo') : esc(l.instagram || 'Sin IG')}${falloTxt ? ' • Fallo: ' + esc(falloTxt) : ''}</small>
+              ${trackingParts ? `<small style="opacity:.9;">${esc(trackingParts)}</small>` : ''}
 
               <div class="lead-link-row">
                 <span class="lead-link-txt">${esc(link)}</span>
@@ -683,7 +837,7 @@
 
               <div class="copy-row">
                 ${contactButtons}
-                <button type="button" class="mini-btn white" ${ya ? 'disabled' : ''} data-action="mark-sent" data-lead-id="${esc(l.leadId)}">${ya ? '✓ Enviado' : 'Marcar Enviado'}</button>
+                <button type="button" class="mini-btn white" ${ya ? 'disabled' : ''} data-action="mark-sent" data-lead-id="${esc(l.leadId)}" data-channel="${esc(canal)}">${ya ? '✓ Enviado' : 'Marcar Enviado'}</button>
                 <button type="button" class="mini-btn" data-action="positive" data-lead-id="${esc(l.leadId)}">✓ Respondió</button>
                 <button type="button" class="mini-btn" data-action="discard" data-lead-id="${esc(l.leadId)}">✕</button>
               </div>
@@ -691,23 +845,44 @@
         }).join('') : '<div class="empty-box">No hay contactos liberados por el CRON hoy todavía.</div>';
       }
 
-      // B) Seguimientos Activos + Listos
+      // B) Seguimientos Activos (+70% automático con badge de vencimiento CRON 8am)
       const listSeg = document.getElementById('list-seguimiento');
       if (listSeg) {
         listSeg.innerHTML = segPendientes.length ? segPendientes.map((l) => {
-          const emp = l.company || l.website || 'tu web';
+          const tier = l._tier || (Number(l.progress) > 80 ? '7d' : '72h');
+          const tierLabel = tier === '7d' ? 'DÍA 7' : '72H';
+          const isDue = esVencidoCron(l, tier);
+          const emp = l.company || l.website || l.name || 'tu web';
           const link = buildLeadLink(l);
-          const segMsg = `Hola, vi que revisaste el diagnóstico de ${emp}. ¿Te queda alguna duda técnica para activar la auditoría de 24h ($450 acreditables al 100%)? Tu enlace sigue activo aquí: ${link}`;
+          const stepTxt = etiquetaPaso(l.lastStep);
+          const metaSeg = [
+            Number.isFinite(Number(l.hoursElapsed)) ? `Hace ${l.hoursElapsed}h` : '',
+            stepTxt,
+            l.viewsCount > 0 ? `${l.viewsCount}x clic` : ''
+          ].filter(Boolean).join(' • ');
+
+          const segMsg = tier === '7d'
+            ? `Hola, noté que llegaste al tramo final del diagnóstico de ${emp}. ¿Quieres que dejemos activa la auditoría de 24h ($450 acreditables al 100%) o revisamos alguna duda antes de instalar SERYX? Tu enlace sigue aquí: ${link}`
+            : `Hola, vi que revisaste el diagnóstico de ${emp}. ¿Te queda alguna duda técnica para activar la auditoría de 24h ($450 acreditables al 100%)? Tu enlace sigue activo aquí: ${link}`;
+
           const kSeg = setCopy(`seg:${l.leadId}`, segMsg);
+          const cronBadgeStyle = isDue
+            ? 'style="background:rgba(239,68,68,.18);color:#fca5a5;border-color:rgba(239,68,68,.4);"'
+            : '';
+
           return `
             <div class="lead-card">
               <div class="lead-head">
-                <strong>${esc(l.leadId)} • ${esc(l.company || l.name)}</strong>
-                <span class="badge">${esc(l.progress)}% • ${l.progress > 80 ? 'DÍA 7' : '72H'}</span>
+                <strong>${esc(l.leadId)} • ${esc(l.company || l.website || l.name || 'Sin nombre')}</strong>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                  <span class="badge" ${cronBadgeStyle}>${isDue ? 'Vencido CRON 8am' : 'En seguimiento'}</span>
+                  <span class="badge badge-accent">${esc(l.progress)}% • ${tierLabel}</span>
+                </div>
               </div>
+              ${metaSeg ? `<small style="display:block;margin-bottom:8px;">${esc(metaSeg)}</small>` : ''}
               <div class="copy-row">
                 <button type="button" class="mini-btn" data-action="copy-key" data-copy-key="${kSeg}">Copiar Seguimiento</button>
-                <button type="button" class="mini-btn white" data-action="seg-done" data-lead-id="${esc(l.leadId)}">✓ Marcar Listo</button>
+                <button type="button" class="mini-btn white" data-action="seg-done" data-lead-id="${esc(l.leadId)}" data-tier="${tier}">✓ Marcar Listo</button>
                 <button type="button" class="mini-btn" data-action="discard" data-lead-id="${esc(l.leadId)}">Descartar</button>
               </div>
             </div>
@@ -717,26 +892,38 @@
 
       const listSegDone = document.getElementById('list-seguimiento-done');
       if (listSegDone) {
-        listSegDone.innerHTML = segListos.length ? segListos.map((l) => `
-          <div class="feed-item">
-            <div><strong>${esc(l.leadId)} • ${esc(l.company || l.name)}</strong><small>Avance: ${esc(l.progress)}%</small></div>
-            <span class="badge">LISTO</span>
-          </div>
-        `).join('') : '<div class="empty-box">Aún no hay seguimientos completados.</div>';
+        listSegDone.innerHTML = segListos.length ? segListos.map((l) => {
+          const tierLabel = Number(l.progress) > 80 || l.followUpStage === '7D_DONE' ? 'DÍA 7' : '72H';
+          const stepTxt = etiquetaPaso(l.lastStep);
+          return `
+            <div class="feed-item">
+              <div>
+                <strong>${esc(l.leadId)} • ${esc(l.company || l.website || l.name || 'Sin nombre')}</strong>
+                <small>Avance: ${esc(l.progress || 0)}%${stepTxt ? ' • ' + esc(stepTxt) : ''}</small>
+              </div>
+              <span class="badge">${tierLabel} LISTO</span>
+            </div>
+          `;
+        }).join('') : '<div class="empty-box">Aún no hay seguimientos completados.</div>';
       }
 
-      // C) Respuestas Positivas
+      // C) Respuestas Positivas / Activos con Tracking
       const listResp = document.getElementById('list-respuestas');
       if (listResp) {
-        listResp.innerHTML = active.length ? active.map((l) => `
-          <div class="feed-item">
-            <div>
-              <strong>${esc(l.leadId)} • ${esc(l.company || l.name)}</strong>
-              <small>Video visto: ${l.loomViewed ? 'SÍ (' + esc(l.viewsCount) + 'x)' : 'NO'} • Avance: ${esc(l.progress)}%</small>
+        listResp.innerHTML = active.length ? active.map((l) => {
+          const stepTxt = etiquetaPaso(l.lastStep);
+          const pct = Number(l.progress) || 0;
+          const badgeTxt = pct >= 70 ? `${pct}% • +70%` : `${l.status}`;
+          return `
+            <div class="feed-item">
+              <div>
+                <strong>${esc(l.leadId)} • ${esc(l.company || l.website || l.name || 'Sin nombre')}</strong>
+                <small>Link: ${l.loomViewed ? 'SÍ (' + esc(l.viewsCount || 1) + 'x)' : 'NO'} • Avance: ${esc(pct)}%${stepTxt ? ' • ' + esc(stepTxt) : ''}</small>
+              </div>
+              <span class="badge ${pct >= 70 ? 'badge-accent' : ''}">${esc(badgeTxt)}</span>
             </div>
-            <span class="badge">${esc(l.status)}</span>
-          </div>
-        `).join('') : '<div class="empty-box">Esperando respuestas positivas...</div>';
+          `;
+        }).join('') : '<div class="empty-box">Esperando respuestas positivas...</div>';
       }
     } catch (err) {
       if (err?.message) mostrarToast(err.message);
@@ -809,7 +996,7 @@
     }
   });
 
-  // 12. SOLO ADMIN: CARGA MASIVA CSV/EXCEL (DIVIDE 50/50)
+  // 12. SOLO ADMIN: CARGA MASIVA CSV/EXCEL (DIVIDE 50/50 SIN COLISIÓN)
   document.getElementById('btn-upload-leads')?.addEventListener('click', async () => {
     const fileInput = document.getElementById('csv-upload');
     const st = document.getElementById('upload-status');
@@ -838,9 +1025,16 @@
           body: JSON.stringify({ contacts })
         });
         const data = await res.json();
-        st.textContent = data.ok
-          ? `✅ Subidos ${data.total} contactos (${data.adminCount} Admin / ${data.supervisorCount} Supervisor).`
-          : `❌ Error: ${data.error}`;
+        if (data.ok) {
+          const inserted = typeof data.inserted === 'number' ? data.inserted : data.total;
+          const skipped = typeof data.skippedDuplicates === 'number' ? data.skippedDuplicates : 0;
+          const skipTxt = skipped > 0 ? ` | ${skipped} duplicado(s) omitido(s)` : '';
+          st.textContent = inserted > 0
+            ? `✅ Insertados ${inserted} contactos (${data.adminCount} Admin / ${data.supervisorCount} Supervisor)${skipTxt}.`
+            : `⚠️ 0 nuevos insertados${skipTxt}.`;
+        } else {
+          st.textContent = `❌ Error: ${data.error}`;
+        }
         cargarLeads();
       } catch (err) {
         st.textContent = `❌ Error leyendo archivo: ${err.message}`;
