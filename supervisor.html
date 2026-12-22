@@ -9,92 +9,146 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      margin: 0; min-height: 100vh; background: #000; color: #fff;
+      margin: 0; min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 16px 16px 96px;
+      padding: 16px 16px 104px;
     }
     .shell { width: 100%; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
     .topbar {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 12px 16px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
+      padding: 12px 16px; border-radius: 14px;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1.5px; }
     .emblem-sm {
-      width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #fff;
+      width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--accent, #fff);
       display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem;
     }
     .badge {
       font-size: 0.68rem; padding: 4px 10px; border-radius: 999px;
-      border: 1px solid #fff; color: #fff; font-weight: 700; white-space: nowrap;
+      border: 1px solid var(--accent, #fff); color: var(--text, #fff); font-weight: 700; white-space: nowrap;
     }
-    .badge-accent { border-color: rgba(192,132,252,0.7); color: #e9d5ff; background: rgba(168,85,247,0.16); }
+    .badge-accent {
+      border-color: var(--accent-border, rgba(255,255,255,0.4));
+      color: var(--accent-text, #fff);
+      background: var(--accent-soft, rgba(255,255,255,0.09));
+    }
 
     .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .kpi-box {
-      padding: 14px; border-radius: 14px; background: #0a0a0a; border: 1px solid #262626;
+      padding: 14px; border-radius: 12px;
       display: flex; flex-direction: column; gap: 4px;
     }
     .kpi-box span { font-size: 0.72rem; color: var(--sub, #a1a1aa); }
-    .kpi-box strong { font-size: 1.35rem; color: #fff; }
+    .kpi-box strong { font-size: 1.35rem; color: var(--text, #fff); }
     .kpi-box:last-child {
       grid-column: 1 / -1; flex-direction: row; justify-content: space-between; align-items: center;
     }
 
     .view-panel {
-      display: none !important; flex-direction: column; gap: 14px; margin-top: 22px;
+      display: none !important; flex-direction: column; gap: 14px; margin-top: 20px;
     }
     .view-panel.active { display: flex !important; }
 
-    /* BARRA LIQUID GLASS */
+    /* BARRA INFERIOR: 3 BOTONES + 4TO (+) */
+    .nav-backdrop {
+      position: fixed; inset: 0; z-index: 8999;
+      background: rgba(0, 0, 0, 0.48); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+      display: none;
+    }
+    .nav-backdrop.open { display: block; }
+
     .floating-nav {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-      width: calc(100% - 24px); max-width: 430px; z-index: 9000;
+      width: calc(100% - 24px); max-width: 390px; z-index: 9001;
       padding: 8px 10px; border-radius: 26px;
-      display: flex; justify-content: space-between; align-items: center; gap: 6px;
-      background: linear-gradient(180deg, rgba(38, 16, 68, 0.55) 0%, rgba(10, 4, 20, 0.85) 100%);
-      backdrop-filter: blur(26px) saturate(160%); -webkit-backdrop-filter: blur(26px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), inset 0 1px 1px rgba(255, 255, 255, 0.35), inset 0 -8px 16px rgba(0, 0, 0, 0.5);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--nav-bg, rgba(10, 10, 12, 0.94));
+      backdrop-filter: blur(24px) saturate(150%); -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border: 1px solid var(--nav-border, #3f3f46);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.2);
     }
-    .nav-tab {
-      flex: 1; height: 46px; padding: 0; border-radius: 16px;
+    .nav-tab, .nav-more-btn {
+      flex: 1; height: 48px; padding: 0; border-radius: 16px;
       display: inline-flex; align-items: center; justify-content: center;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.01));
-      border: 1px solid rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.65);
-      cursor: pointer; transition: all 0.22s ease;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.18), 0 4px 10px rgba(0, 0, 0, 0.45);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: rgba(255, 255, 255, 0.76);
+      cursor: pointer; transition: all 0.2s ease;
     }
-    .nav-tab svg { width: 20px; height: 20px; stroke-width: 2; }
-    .nav-tab.active {
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.26), rgba(168, 85, 247, 0.38));
-      border: 1.5px solid rgba(255, 255, 255, 0.85); color: #fff; transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(168, 85, 247, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.75), inset 0 -4px 10px rgba(88, 28, 135, 0.55);
+    .nav-tab svg, .nav-more-btn svg { width: 20px; height: 20px; stroke-width: 2; transition: transform 0.22s ease; }
+    .tab-label { display: none; }
+
+    .nav-tab.active, .nav-more-btn.has-active, .nav-more-btn.is-open {
+      background: var(--nav-active-bg, #fff);
+      border: 1.5px solid var(--accent, #fff);
+      color: var(--nav-active-text, #000);
+      transform: translateY(-2px);
+      box-shadow: var(--nav-active-glow, none);
     }
+    .nav-more-btn.is-open svg { transform: rotate(45deg); }
+
+    /* MENÚ DESPLEGABLE DEL BOTÓN + */
+    .nav-more-menu {
+      position: fixed; bottom: 84px; right: max(12px, calc(50% - 195px));
+      width: 226px; z-index: 9002;
+      padding: 8px; border-radius: 20px;
+      display: flex; flex-direction: column; gap: 6px;
+      background: var(--nav-bg, rgba(10, 10, 12, 0.96));
+      backdrop-filter: blur(26px) saturate(160%); -webkit-backdrop-filter: blur(26px) saturate(160%);
+      border: 1px solid var(--nav-border, #3f3f46);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.78), inset 0 1px 1px rgba(255, 255, 255, 0.22);
+      opacity: 0; pointer-events: none;
+      transform: translateY(10px) scale(0.96); transform-origin: bottom right;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .nav-more-menu.open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .nav-more-menu .nav-tab {
+      flex: none; width: 100%; height: 44px; padding: 0 12px;
+      justify-content: flex-start; gap: 10px;
+      font-size: 0.82rem; font-weight: 600; border-radius: 13px;
+    }
+    .nav-more-menu .nav-tab .tab-label { display: inline; }
+    .nav-more-menu .nav-tab.active { transform: none; }
 
     .card {
-      padding: 18px; border-radius: 18px; background: #0a0a0a; border: 1px solid #262626;
+      padding: 18px; border-radius: 16px;
       display: flex; flex-direction: column; gap: 12px;
     }
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .section-divider { padding-top: 14px; border-top: 1px solid #262626; display: flex; flex-direction: column; gap: 10px; }
-    h2 { margin: 0; font-size: 1rem; }
-    h3 { margin: 0; font-size: 0.9rem; }
+    .section-divider {
+      padding-top: 14px; border-top: 1px solid var(--card-border, #262626);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    h2 { margin: 0; font-size: 1rem; color: var(--text, #fff); }
+    h3 { margin: 0; font-size: 0.9rem; color: var(--text, #fff); }
     p { margin: 0; font-size: 0.8rem; color: var(--sub, #a1a1aa); line-height: 1.4; }
 
-    /* TABLA EDITABLE DE FALLOS (SCROLL HORIZONTAL LIMPIO EN MÓVIL) */
+    .cron-strip {
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--surface-deep, #030304);
+      border: 1px solid var(--accent-border, var(--card-border));
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .cron-desc { font-size: 0.76rem; color: var(--sub, #a1a1aa); line-height: 1.4; }
+
+    /* TABLA EDITABLE DE FALLOS */
     .audit-table-wrap {
       width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
-      border-radius: 12px; border: 1px solid #262626; background: #000;
+      border-radius: 12px; border: 1px solid var(--card-border, #262626);
+      background: var(--surface-deep, #030304);
     }
     .audit-table {
       width: 100%; border-collapse: collapse; font-size: 0.76rem; min-width: 760px;
     }
     .audit-table th {
-      text-align: left; padding: 10px 8px; color: var(--sub, #c4b5fd);
-      background: rgba(168,85,247,0.1); border-bottom: 1px solid #262626; font-weight: 700; white-space: nowrap;
+      text-align: left; padding: 10px 8px;
+      color: var(--accent-text, #f4f4f5);
+      background: var(--accent-soft, rgba(255,255,255,0.08));
+      border-bottom: 1px solid var(--card-border, #262626);
+      font-weight: 700; white-space: nowrap;
     }
     .audit-table td {
-      padding: 8px 6px; border-bottom: 1px solid #18181b; vertical-align: top;
+      padding: 8px 6px; border-bottom: 1px solid var(--row-border, #1c1c20); vertical-align: top;
     }
     .audit-table tr:last-child td { border-bottom: none; }
     .col-check, .col-del { width: 34px; text-align: center; vertical-align: middle !important; }
@@ -102,82 +156,93 @@
     .col-id small { display: block; color: var(--sub, #a1a1aa); font-size: 0.68rem; margin-top: 3px; }
     .tbl-input {
       width: 100%; min-width: 120px; padding: 8px 9px; border-radius: 8px;
-      background: #0b0b0f; border: 1px solid #30303a; color: #fff; font-size: 0.78rem;
+      background: var(--input-bg, #000); border: 1px solid var(--input-border, #323238);
+      color: var(--text, #fff); font-size: 0.78rem;
     }
     .tbl-input.wide { min-width: 165px; }
     .tbl-input.sm { min-width: 96px; }
-    .tbl-input:focus { outline: none; border-color: #a855f7; }
-    .tbl-err { display: block; margin-top: 4px; font-size: 0.68rem; color: #fda4af; line-height: 1.3; }
+    .tbl-input:focus { outline: none; border-color: var(--accent, #fff); }
+    .tbl-err { display: block; margin-top: 4px; font-size: 0.68rem; color: var(--err-text, #fda4af); line-height: 1.3; }
 
     .batch-bar {
       display: flex; flex-direction: column; gap: 8px;
-      padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid #262626;
+      padding: 12px; border-radius: 12px;
+      background: var(--surface-deep, #030304);
+      border: 1px solid var(--card-border, #262626);
     }
-    .batch-bar label { font-size: 0.74rem; color: var(--sub, #c4b5fd); font-weight: 600; }
+    .batch-bar label { font-size: 0.74rem; color: var(--accent-text, #f4f4f5); font-weight: 600; }
 
     select, input[type="text"], input[type="email"], input[type="url"] {
       width: 100%; padding: 10px 12px; border-radius: 10px;
-      background: #000; border: 1px solid #333; color: #fff; font-size: 0.82rem;
+      background: var(--input-bg, #000); border: 1px solid var(--input-border, #333);
+      color: var(--text, #fff); font-size: 0.82rem;
     }
     .tbl-input { width: 100%; }
 
     /* TARJETAS DE LEADS LIBERADOS + LINK + MENSAJE EN FRÍO */
     .lead-card, .feed-item {
-      padding: 12px 14px; border-radius: 12px; background: #000;
-      border: 1px solid #262626; border-left: 3px solid var(--accent, #fff);
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--surface-deep, #030304);
+      border: 1px solid var(--card-border, #262626);
+      border-left: 3px solid var(--accent, #fff);
       display: flex; flex-direction: column; gap: 8px;
     }
     .feed-item { flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; }
     .lead-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .lead-card small, .feed-item small { color: var(--sub, #8e8e93); font-size: 0.74rem; line-height: 1.35; }
+    .lead-card small, .feed-item small { color: var(--sub, #a1a1aa); font-size: 0.74rem; line-height: 1.35; }
 
     .lead-link-row {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       padding: 8px 10px; border-radius: 9px;
-      background: rgba(168,85,247,0.08); border: 1px solid rgba(192,132,252,0.28);
+      background: var(--accent-soft, rgba(255,255,255,0.08));
+      border: 1px solid var(--accent-border, rgba(255,255,255,0.3));
     }
-    .lead-link-txt {
-      font-size: 0.73rem; color: #e9d5ff; word-break: break-all; line-height: 1.3;
-    }
+    .lead-link-txt { font-size: 0.73rem; color: var(--accent-text, #f4f4f5); word-break: break-all; line-height: 1.3; }
 
     .msg-box {
-      padding: 10px 12px; border-radius: 10px; background: #09090d; border: 1px solid #27272f;
+      padding: 10px 12px; border-radius: 10px;
+      background: var(--inner-box, #0d0d10);
+      border: 1px solid var(--card-border, #27272f);
       display: flex; flex-direction: column; gap: 6px;
     }
     .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .msg-head span { font-size: 0.72rem; font-weight: 700; color: #c4b5fd; text-transform: uppercase; letter-spacing: 0.5px; }
-    .msg-body { font-size: 0.76rem; color: #e4e4e7; white-space: pre-line; line-height: 1.42; }
+    .msg-head span {
+      font-size: 0.72rem; font-weight: 700; color: var(--accent-text, #f4f4f5);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .msg-body { font-size: 0.76rem; color: var(--text, #e4e4e7); white-space: pre-line; line-height: 1.42; }
 
     .copy-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .mini-btn {
       padding: 7px 10px; border-radius: 9px; font-size: 0.73rem; font-weight: 700;
-      background: #111; color: #fff; border: 1px solid #3f3f46; cursor: pointer; white-space: nowrap;
+      background: rgba(255, 255, 255, 0.08); color: var(--text, #fff);
+      border: 1px solid var(--card-border, #3f3f46); cursor: pointer; white-space: nowrap;
     }
     .mini-btn.white { background: #fff; color: #000; border-color: #fff; }
     .mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .empty-box {
-      padding: 16px; border-radius: 12px; border: 1px dashed #333;
-      text-align: center; font-size: 0.8rem; color: #71717a;
+      padding: 16px; border-radius: 12px;
+      border: 1px dashed var(--card-border, #333);
+      text-align: center; font-size: 0.8rem; color: var(--sub, #a1a1aa);
     }
 
     button.action {
       width: 100%; padding: 12px; border-radius: 12px; font-size: 0.84rem; font-weight: 700; cursor: pointer;
     }
-    .btn-white { background: #fff; color: #000; border: none; }
-    .btn-outline { background: transparent; color: #fff; border: 1px solid #3f3f46; }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .toast {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
       width: 90%; max-width: 380px; padding: 12px 16px; border-radius: 12px;
-      background: #fff; color: #000; font-size: 0.82rem; font-weight: 700;
-      text-align: center; z-index: 9999;
+      background: #fff; color: #000; border: 1px solid rgba(0, 0, 0, 0.18);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+      font-size: 0.82rem; font-weight: 700; text-align: center; z-index: 9999;
     }
     .hidden { display: none !important; }
 
     @media (min-width: 900px) {
       body { padding-bottom: 24px; }
-      .shell { display: grid; grid-template-columns: 1fr 230px; align-items: start; gap: 20px; }
+      .shell { display: grid; grid-template-columns: 1fr 236px; align-items: start; gap: 20px; }
       .topbar { grid-column: 1 / -1; }
       .kpi-grid { grid-template-columns: repeat(5, 1fr); }
       .kpi-box:last-child { grid-column: auto; flex-direction: column; align-items: flex-start; }
@@ -185,17 +250,34 @@
       .batch-bar { flex-direction: row; align-items: end; }
       .batch-bar > div { flex: 1; }
       .batch-bar button.action { width: auto; min-width: 240px; }
-      .floating-nav {
-        position: sticky; top: 18px; bottom: auto; left: auto; transform: none;
-        width: 100%; max-width: none; flex-direction: column; overflow: visible;
-        grid-column: 2 / 3;
+
+      .nav-backdrop.open { display: none; }
+      .nav-dock {
+        grid-column: 2 / 3; position: sticky; top: 18px;
+        display: flex; flex-direction: column; gap: 10px;
       }
-      .nav-tab { text-align: left; padding: 11px 14px; font-size: 0.82rem; }
+      .floating-nav {
+        position: static; transform: none; width: 100%; max-width: none;
+        flex-direction: column; align-items: stretch; padding: 10px; border-radius: 22px;
+      }
+      .floating-nav .nav-tab, .nav-more-btn {
+        flex: none; width: 100%; height: 44px; padding: 0 12px;
+        justify-content: flex-start; gap: 10px; font-size: 0.82rem; font-weight: 600;
+      }
+      .tab-label { display: inline; }
+      .floating-nav .nav-tab.active, .nav-more-btn.has-active, .nav-more-btn.is-open { transform: none; }
+
+      .nav-more-menu {
+        position: static; width: 100%; opacity: 1; pointer-events: auto;
+        transform: none; display: none;
+      }
+      .nav-more-menu.open { display: flex; }
     }
   </style>
 </head>
 <body data-role="SUPERVISOR">
   <div id="toast" class="toast hidden"></div>
+  <div id="nav-backdrop" class="nav-backdrop"></div>
 
   <div class="shell">
     <header class="topbar">
@@ -219,8 +301,20 @@
         <div class="kpi-box"><span>Alertas errores</span><strong id="kpi-errors">0</strong></div>
       </section>
 
-      <!-- 1. TABLA DE FALLOS (IG / LINKEDIN) + CONTACTOS LIBERADOS POR CRON -->
+      <!-- 1. TABLA DE FALLOS (IG / LINKEDIN) + CONTROL CRON + CONTACTOS LIBERADOS -->
       <section id="view-hoy" class="view-panel active card">
+        <div id="cron-control-card" class="cron-strip">
+          <div class="card-head">
+            <strong style="font-size:0.86rem;">Control CRON (8:00 AM VET)</strong>
+            <span id="cron-status-badge" class="badge badge-accent">Cargando...</span>
+          </div>
+          <small id="cron-status-desc" class="cron-desc">Consultando calendario...</small>
+          <div class="copy-row">
+            <button type="button" class="mini-btn white" id="btn-cron-resume">Empezar CRON mañana</button>
+            <button type="button" class="mini-btn" id="btn-cron-holiday">Opción: Diciembre</button>
+          </div>
+        </div>
+
         <div class="card-head">
           <h2>1. Webs con Fallo (Completar IG)</h2>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -262,7 +356,6 @@
         </div>
         <p id="audit-batch-status" style="min-height:16px;"></p>
 
-        <!-- Vista rápida de cola esperando CRON -->
         <div class="section-divider">
           <div class="card-head">
             <h3>En cola esperando CRON (8:00 AM → 8:00 AM)</h3>
@@ -274,7 +367,6 @@
           <div id="list-queued" class="hidden" style="display:flex; flex-direction:column; gap:8px;"></div>
         </div>
 
-        <!-- Leads ya regresados por CRON -->
         <div class="section-divider">
           <div class="card-head">
             <h2>2. Listos para Enviar (Link + Mensaje en Frío)</h2>
@@ -310,7 +402,7 @@
         <div class="empty-box">Leads descartados de tu lista diaria.</div>
       </section>
 
-      <!-- 5. ACCESOS (Push + Test 10s + Reset Clave Staff) -->
+      <!-- 5. ACCESOS -->
       <section id="view-accesos" class="view-panel card">
         <h2>Accesos y Push</h2>
         <div class="btn-row">
@@ -353,48 +445,118 @@
       </section>
     </div>
 
-    <nav class="floating-nav" aria-label="Navegación SERYX">
-      <button class="nav-tab active" data-target="view-hoy" title="Contactos Hoy">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-seguimiento" title="Seguimiento">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-respuestas" title="Respuestas">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-rechazos" title="Rechazos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-accesos" title="Accesos y Push">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-cliente" title="Panel Cliente">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
-        </svg>
-      </button>
-      <button class="nav-tab" data-target="view-herramientas" title="Calculadora y Agente">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-        </svg>
-      </button>
-    </nav>
+    <!-- NAVEGACIÓN: 3 PRINCIPALES + BOTÓN (+) CON LAS 4 RESTANTES -->
+    <aside class="nav-dock" id="nav-dock">
+      <nav class="floating-nav" aria-label="Navegación SERYX">
+        <button type="button" class="nav-tab active" data-target="view-hoy" title="Contactos Hoy" aria-label="Contactos Hoy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span class="tab-label">Hoy</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-target="view-seguimiento" title="Seguimiento" aria-label="Seguimiento">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+          </svg>
+          <span class="tab-label">Seguimiento</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-target="view-respuestas" title="Respuestas" aria-label="Respuestas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span class="tab-label">Respuestas</span>
+        </button>
+
+        <button type="button" class="nav-more-btn" id="btn-nav-more" title="Más opciones" aria-label="Más opciones" aria-expanded="false" aria-controls="nav-more-menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span class="tab-label">Más</span>
+        </button>
+      </nav>
+
+      <div id="nav-more-menu" class="nav-more-menu" role="menu" aria-label="Opciones adicionales">
+        <button type="button" class="nav-tab" data-target="view-rechazos" title="Rechazos" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          <span class="tab-label">Rechazos</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-target="view-accesos" title="Accesos y Push" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span class="tab-label">Accesos y Push</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-target="view-cliente" title="Panel Cliente" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+          </svg>
+          <span class="tab-label">Panel Cliente</span>
+        </button>
+
+        <button type="button" class="nav-tab" data-target="view-herramientas" title="Calculadora y Agente" role="menuitem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          <span class="tab-label">Calculadora y Agente</span>
+        </button>
+      </div>
+    </aside>
   </div>
 
   <script src="/js/biometria.js"></script>
   <script src="/js/panel-seryx.js"></script>
   <script src="/js/moods.js"></script>
+  <script>
+    (function setupMoreNav() {
+      const dock = document.getElementById('nav-dock');
+      const btnMore = document.getElementById('btn-nav-more');
+      const menu = document.getElementById('nav-more-menu');
+      const backdrop = document.getElementById('nav-backdrop');
+      if (!dock || !btnMore || !menu || !backdrop) return;
+
+      const setOpen = (open) => {
+        menu.classList.toggle('open', open);
+        backdrop.classList.toggle('open', open);
+        btnMore.classList.toggle('is-open', open);
+        btnMore.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+
+      btnMore.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(!menu.classList.contains('open'));
+      });
+
+      backdrop.addEventListener('click', () => setOpen(false));
+
+      menu.querySelectorAll('.nav-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          btnMore.classList.add('has-active');
+          setOpen(false);
+        });
+      });
+
+      dock.querySelectorAll('.floating-nav .nav-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          btnMore.classList.remove('has-active');
+          setOpen(false);
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (menu.classList.contains('open') && !dock.contains(e.target)) setOpen(false);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') setOpen(false);
+      });
+    })();
+  </script>
 </body>
 </html>
