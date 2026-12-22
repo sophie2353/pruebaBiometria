@@ -1,7 +1,7 @@
 /**
  * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
- * Desglose exacto (incl. móvil y nota de verificación manual en botones JS)
- * + % avance/salida + reporte automático de progreso al embudo SERYX.
+ * Desglose exacto (incl. details.mobileIssuesList + nota de verificación manual en botones JS)
+ * + countView inicial + % avance/salida + reporte automático al embudo SERYX.
  */
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
@@ -121,17 +121,31 @@
     return localStorage.getItem('seryx_lead_id') || '';
   }
 
-  function reportarProgreso(progress, step) {
+  function reportarProgreso(progress, step, countView = false) {
     const leadId = obtenerLeadIdParaTracking();
     if (!leadId) return;
     try {
       fetch(`${API_URL}/api/outreach/progress`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ leadId, progress, step }),
+        body: JSON.stringify({ leadId, progress, step, countView }),
         keepalive: true
       }).catch(() => {});
     } catch {}
+  }
+
+  // Registra clic real cuando cron.js o /positive envían directo a calculadora.html?leadId=...
+  function marcarVistaLeadInicial() {
+    const leadId = obtenerLeadIdParaTracking();
+    if (!leadId) return;
+    const sesion = getSesion();
+    if (sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR') return;
+    const key = `seryx_viewed_${leadId}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {}
+    reportarProgreso(25, 'LINK_OPENED', true);
   }
 
   function limpiarClaveStaff() {
@@ -209,6 +223,16 @@
   }
 
   function extraerAlertasMoviles(scan, m, d, findings) {
+    const hasExplicitList =
+      Array.isArray(d.mobileIssuesList) ||
+      Array.isArray(scan.mobileIssuesList) ||
+      Array.isArray(d.mobileDetails) ||
+      Array.isArray(scan.mobileDetails) ||
+      Array.isArray(d.viewportIssues) ||
+      Array.isArray(d.responsiveIssues) ||
+      Array.isArray(d.mobileIssues) ||
+      Array.isArray(scan.mobileIssues);
+
     const rawList =
       (Array.isArray(d.mobileIssuesList) && d.mobileIssuesList) ||
       (Array.isArray(scan.mobileIssuesList) && scan.mobileIssuesList) ||
@@ -237,54 +261,19 @@
       pushUnico(n.label, n.reason, { href: n.href, durationMs: n.durationMs });
     });
 
-    // Compatibilidad con flags estructurados de móvil si el backend los envía
-    const mobObj = d.mobile || scan.mobile || m.mobile || null;
-    if (mobObj && typeof mobObj === 'object') {
-      if (mobObj.missingViewport || mobObj.hasViewport === false) {
-        pushUnico('Falta etiqueta <meta name="viewport">', 'En móvil la página se renderiza alejada o con zoom incorrecto.');
-      }
-      if (mobObj.horizontalOverflow) {
-        pushUnico('Scroll horizontal no deseado', 'El contenido sobresale del ancho de la pantalla del teléfono.');
-      }
-      if (mobObj.smallTapTargets) {
-        pushUnico(
-          typeof mobObj.smallTapTargets === 'number'
-            ? `${plural(mobObj.smallTapTargets, 'botón/enlace táctil pequeño', 'botones/enlaces táctiles pequeños')}`
-            : 'Botones o enlaces táctiles demasiado pequeños',
-          'Dificulta tocar botones con el pulgar sin equivocarse.'
-        );
-      }
-      if (mobObj.smallFonts) {
-        pushUnico('Tipografía pequeña en móvil', 'Texto difícil de leer sin hacer zoom.');
-      }
-      if (mobObj.unresponsiveImages) {
-        pushUnico(
-          typeof mobObj.unresponsiveImages === 'number'
-            ? `${plural(mobObj.unresponsiveImages, 'imagen', 'imágenes')} sin ajuste responsivo`
-            : 'Imágenes sin ajuste responsivo',
-          'Pueden cortarse o romper el diseño en pantallas estrechas.'
-        );
-      }
-      if (mobObj.fixedWidthElements) {
-        pushUnico('Elementos con ancho fijo', 'Bloquean la adaptación natural en pantallas pequeñas.');
-      }
-    }
-
-    // Si aún no hay lista estructurada, rescata líneas específicas de móvil en findings
-    if (!items.length && findings.length) {
+    if (!hasExplicitList && !items.length && findings.length) {
       findings
         .filter((f) => /m[oó]vil|mobile|viewport|responsive|pantalla|t[aá]ctil|tap|overflow|horizontal|zoom|fuente|legib|ancho fijo/i.test(String(f)))
         .forEach((f) => pushUnico(String(f), ''));
     }
 
     const declaredCount = Number(m.mobileIssues) || 0;
-    const finalCount = Math.max(declaredCount, items.length);
+    const finalCount = hasExplicitList ? items.length : Math.max(declaredCount, items.length);
 
-    // Transparencia total: si el backend solo mandó el conteo numérico, lo decimos sin inventar fallos
     if (finalCount > 0 && !items.length) {
       pushUnico(
         `${plural(finalCount, 'alerta móvil detectada', 'alertas móviles detectadas')} (sin detalle exacto desde el servidor)`,
-        'El escáner (/api/audit/scan) devolvió solo el número. Actualiza /api/audit/scan en Render para enviar details.mobileIssuesList y mostrar qué falló exactamente (viewport, scroll horizontal, texto pequeño, botones juntos o imágenes rígidas).'
+        'Actualiza /api/audit/scan en Render para devolver details.mobileIssuesList.'
       );
     }
 
@@ -337,7 +326,6 @@
       loadItems.push({ label: `Respuesta inicial lenta (${(ttfbMs / 1000).toFixed(1)}s)`, reason: 'Supera el umbral recomendado de 1.5s.' });
     }
 
-    // Etiqueta clara de [Móvil] para distinguir cada alerta exacta dentro del bloque de Carga / Móvil
     mobileItems.forEach((mob) => {
       loadItems.push({
         label: `[Móvil] ${mob.label}`,
@@ -368,7 +356,7 @@
     let progressPct = Number(m.progressPct);
     if (!Number.isFinite(progressPct) || progressPct <= 0) {
       if (!hasFailures) progressPct = 100;
-      else if (slowLoad && brokenButtons === 0 && formItems.length === 0) progressPct = 28;
+      else if (slowLoad && brokenButtons === 0 && formItems.length === 0 && mobileIssues === 0) progressPct = 28;
       else if (brokenButtons > 0 && formItems.length === 0) progressPct = 55;
       else if (formItems.length > 0) progressPct = 74;
       else progressPct = 65;
@@ -733,7 +721,6 @@
     btnNext.disabled = false;
     pintarResultados(payload);
 
-    // Avance real del prospecto al ver resultados (50%)
     reportarProgreso(50, 'CALC_RESULTS');
 
     const sesion = getSesion();
@@ -859,6 +846,8 @@
     else if (sesion?.role === 'SUPERVISOR') window.location.href = '/supervisor.html';
     else window.location.href = '/flujo.html';
   });
+
+  marcarVistaLeadInicial();
 
   const saved = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
   if (saved && estaDesbloqueado()) {
