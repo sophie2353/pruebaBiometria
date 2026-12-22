@@ -30,7 +30,7 @@
   const QUEUED_LOCAL_KEY = `seryx_audit_queued_local_${ROLE}`;
   const SENT_LOCAL_KEY = `seryx_sent_${ROLE}`;
   const SEG_DONE_LOCAL_KEY = `seryx_seg_done_${ROLE}`;
-  const CRON_MODE_KEY = 'seryx_cron_mode_global';
+  const CRON_CACHE_KEY = 'seryx_cron_status_cache';
   const BTN_JS_NOTE = 'Puede ser por falta de análisis en JS. Verificar manualmente.';
 
   let pendingRows = [];
@@ -70,7 +70,7 @@
     t.textContent = msg;
     t.classList.remove('hidden');
     clearTimeout(window._tTimer);
-    window._tTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+    window._tTimer = setTimeout(() => t.classList.add('hidden'), 3400);
   }
 
   function setCopy(key, text) {
@@ -78,32 +78,13 @@
     return key;
   }
 
-  function fechaMananaVET() {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Caracas',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).formatToParts(new Date());
-    const get = (type) => Number(parts.find((p) => p.type === type)?.value || 0);
-    const mananaUtc = new Date(Date.UTC(get('year'), get('month') - 1, get('day') + 1));
-    const y = mananaUtc.getUTCFullYear();
-    const m = String(mananaUtc.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(mananaUtc.getUTCDate()).padStart(2, '0');
-    return { iso: `${y}-${m}-${d}`, label: `${d}/${m}/${y}` };
-  }
-
-  function formatearFechaIso(iso) {
-    const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!match) return '';
-    return `${match[3]}/${match[2]}/${match[1]}`;
-  }
-
   function limpiarNotaInterna(txt) {
     return String(txt || '')
       .replace(/\(?\s*puede ser por falta de an[aá]lisis en js\.?\s*verificar manualmente\.?\s*\)?/gi, '')
-      .replace(/\s{2,}/g, ' ')
-      .replace(/[.,;:\s]+$/, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/[ \t]+(\n|$)/g, '$1')
+      .replace(/[.,;:]+$/, '')
       .trim();
   }
 
@@ -201,27 +182,48 @@
     if (res.status === 401) {
       localStorage.removeItem('seryx_staff_key');
       mostrarToast('❌ Clave Staff incorrecta. Reingrésala en Accesos.');
+    } else if (res.status === 429) {
+      mostrarToast('⚠️ Demasiadas peticiones seguidas. Espera unos segundos.');
     } else if (res.status === 503) {
       mostrarToast('⚠️ Falta configurar STAFF_API_SECRET en Render.');
     }
     return res;
   }
 
-  // 4. CONTROL CRON (8:00 AM VET: NORMAL vs OPCIÓN DICIEMBRE)
-  function leerCronLocal() {
+  // 4. CONTROL CRON ALINEADO CON GET /api/cron/status Y POST /api/cron/control
+  function leerCronCache() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(CRON_MODE_KEY) || 'null');
-      if (parsed && typeof parsed === 'object' && parsed.mode) return parsed;
+      const parsed = JSON.parse(localStorage.getItem(CRON_CACHE_KEY) || 'null');
+      if (parsed && typeof parsed === 'object') return parsed;
     } catch {}
     return {
-      mode: 'NORMAL',
-      startDate: fechaMananaVET().iso,
-      _localOnly: true
+      holidayMode: true,
+      supervisorPaused: false,
+      supervisorPauseReason: '',
+      supervisorResumeFrom: null,
+      supervisorResumeLabel: '',
+      nextActiveRun: null,
+      queuedAdmin: 0,
+      queuedSupervisor: 0,
+      unworkedSupervisor: 0,
+      todayEval: { allowed: true, label: '' },
+      _localCache: true
     };
   }
 
-  function guardarCronLocal(state) {
-    localStorage.setItem(CRON_MODE_KEY, JSON.stringify(state));
+  function guardarCronCache(state) {
+    localStorage.setItem(CRON_CACHE_KEY, JSON.stringify(state));
+  }
+
+  function textoMotivoPausa(state) {
+    if (state.supervisorPauseReason === 'NO_SENT_ACTIVITY') {
+      const n = Number(state.unworkedSupervisor) || 0;
+      return `pausado por falta de envíos${n > 0 ? ` (${n} sin marcar enviado)` : ''}`;
+    }
+    if (state.supervisorPauseReason === 'SCHEDULED_RESUME') {
+      return `programado para ${state.supervisorResumeLabel || state.supervisorResumeFrom || 'próximo día hábil'}`;
+    }
+    return 'pausado manualmente';
   }
 
   function renderCronControl(state) {
@@ -229,104 +231,139 @@
     const desc = document.getElementById('cron-status-desc');
     const btnResume = document.getElementById('btn-cron-resume');
     const btnHoliday = document.getElementById('btn-cron-holiday');
-    if (!badge || !desc) return;
+    const btnPause = document.getElementById('btn-cron-pause');
+    if (!state) return;
 
-    const mode = String(state?.mode || 'NORMAL').toUpperCase();
-    const esDiciembre = mode === 'HOLIDAY_DEC' || mode === 'DECEMBER';
-    const localTag = state?._localOnly ? ' (local)' : '';
-    const startLabel = formatearFechaIso(state?.startDate) || fechaMananaVET().label;
+    const holidayMode = Boolean(state.holidayMode);
+    const supPaused = Boolean(state.supervisorPaused);
+    const isScheduled = supPaused && state.supervisorPauseReason === 'SCHEDULED_RESUME' && Boolean(state.supervisorResumeFrom);
+    const todayAllowed = state.todayEval ? state.todayEval.allowed !== false : true;
+    const localTag = state._localCache ? ' (caché)' : '';
 
-    if (esDiciembre) {
-      badge.textContent = `MODO DICIEMBRE${localTag}`;
-      desc.textContent = 'Calendario especial de Diciembre activo. Los lotes quedan en cola sin disparar alertas hasta que actives "Empezar CRON mañana".';
-      btnHoliday?.classList.add('white');
-      btnResume?.classList.remove('white');
-    } else {
-      badge.textContent = `CRON ACTIVO${localTag}`;
-      desc.textContent = `Corte normal activo (8:00 AM VET). Próximo arranque programado: ${startLabel}.`;
-      btnResume?.classList.add('white');
-      btnHoliday?.classList.remove('white');
+    if (badge) {
+      let label = 'CRON ACTIVO';
+      if (isScheduled) label = `PROG. ${state.supervisorResumeLabel || state.supervisorResumeFrom}`;
+      else if (supPaused) label = 'SUP PAUSADO';
+      else if (!todayAllowed) label = 'PAUSA HOY';
+      if (holidayMode) label += ' • DIC';
+      badge.textContent = `${label}${localTag}`;
     }
-    cronState = { mode: esDiciembre ? 'HOLIDAY_DEC' : 'NORMAL', startDate: state?.startDate || fechaMananaVET().iso, _localOnly: Boolean(state?._localOnly) };
+
+    if (desc) {
+      const supTxt = supPaused
+        ? `Supervisor: ${textoMotivoPausa(state)}.`
+        : 'Supervisor: activo (Lun–Vie 8:00 AM VET).';
+      const dicTxt = holidayMode
+        ? 'Opción Diciembre ACTIVA (23–27 dic pausa, 28–30 envía, 31–3 ene pausa, 4 ene regresa).'
+        : 'Opción Diciembre DESACTIVADA (corre Lun–Vie normal).';
+      const nextTxt = state.nextActiveRun?.label ? `Próximo disparo: ${state.nextActiveRun.label}.` : '';
+      const queueTxt = !state._localCache
+        ? `Cola: ${state.queuedAdmin ?? 0} Adm / ${state.queuedSupervisor ?? 0} Sup.`
+        : '';
+      const hoyTxt = !todayAllowed && state.todayEval?.label ? `Hoy: ${state.todayEval.label}.` : '';
+      desc.textContent = [supTxt, dicTxt, hoyTxt, nextTxt, queueTxt].filter(Boolean).join(' ');
+    }
+
+    if (btnResume) {
+      if (isScheduled) {
+        btnResume.textContent = `✓ Prog. ${state.supervisorResumeLabel || state.supervisorResumeFrom}`;
+        btnResume.classList.add('white');
+      } else if (supPaused) {
+        btnResume.textContent = 'Empezar CRON mañana';
+        btnResume.classList.add('white');
+      } else {
+        btnResume.textContent = 'Empezar CRON mañana';
+        btnResume.classList.remove('white');
+      }
+    }
+
+    if (btnHoliday) {
+      btnHoliday.textContent = holidayMode ? 'Opción Diciembre: ON' : 'Opción Diciembre: OFF';
+      btnHoliday.classList.toggle('white', holidayMode);
+    }
+
+    if (btnPause) {
+      btnPause.classList.toggle('hidden', supPaused && state.supervisorPauseReason === 'MANUAL');
+    }
+
+    cronState = { ...state };
+  }
+
+  function setCronButtonsDisabled(disabled) {
+    ['btn-cron-resume', 'btn-cron-holiday', 'btn-cron-pause'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = disabled;
+    });
   }
 
   async function cargarEstadoCron() {
-    renderCronControl(leerCronLocal());
+    renderCronControl(leerCronCache());
     try {
-      const res = await staffFetch(`${API_URL}/api/outreach/cron-status`);
-      if (res.status === 404 || !res.ok) return;
+      const res = await staffFetch(`${API_URL}/api/cron/status`);
+      if (!res.ok) return;
       const data = await res.json();
       if (data.ok) {
-        const nextState = {
-          mode: data.mode || data.cronControl?.mode || 'NORMAL',
-          startDate: data.startDate || data.cronControl?.startDate || fechaMananaVET().iso,
-          _localOnly: false
-        };
-        guardarCronLocal(nextState);
+        const nextState = { ...data, _localCache: false };
+        guardarCronCache(nextState);
         renderCronControl(nextState);
       }
     } catch {}
   }
 
-  async function actualizarModoCron(mode) {
-    const btnResume = document.getElementById('btn-cron-resume');
-    const btnHoliday = document.getElementById('btn-cron-holiday');
-    const manana = fechaMananaVET();
-    const payload = {
-      mode,
-      startDate: mode === 'NORMAL' ? manana.iso : '',
-      timezone: 'America/Caracas',
-      updatedBy: ROLE
-    };
-
-    if (btnResume) btnResume.disabled = true;
-    if (btnHoliday) btnHoliday.disabled = true;
-
+  async function enviarControlCron(payload) {
+    setCronButtonsDisabled(true);
     try {
-      const res = await staffFetch(`${API_URL}/api/outreach/cron-mode`, {
+      const res = await staffFetch(`${API_URL}/api/cron/control`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
       if (res.status === 404) {
-        const localState = { mode, startDate: payload.startDate || manana.iso, _localOnly: true };
-        guardarCronLocal(localState);
-        renderCronControl(localState);
-        mostrarToast('⚠️ Guardado local (falta /api/outreach/cron-mode en Render)');
+        mostrarToast('⚠️ Falta desplegar /api/cron/control en Render.');
         return;
       }
 
-      const data = await res.json();
-      if (data.ok) {
-        const nextState = {
-          mode: data.mode || mode,
-          startDate: data.startDate || payload.startDate || manana.iso,
-          _localOnly: false
-        };
-        guardarCronLocal(nextState);
-        renderCronControl(nextState);
-        mostrarToast(
-          mode === 'NORMAL'
-            ? `✅ CRON programado para ${formatearFechaIso(nextState.startDate) || manana.label} (8:00 AM VET)`
-            : '✅ Opción Diciembre activada en BD'
-        );
-      } else {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
         mostrarToast(`❌ ${data.error || 'No se pudo actualizar el CRON'}`);
+        return;
+      }
+
+      const nextState = { ...data, _localCache: false };
+      guardarCronCache(nextState);
+      renderCronControl(nextState);
+
+      if (payload.action === 'resume_tomorrow') {
+        mostrarToast(`✅ Supervisor programado: ${nextState.supervisorResumeLabel || nextState.supervisorResumeFrom} (8:00 AM VET)`);
+      } else if (payload.action === 'pause_now') {
+        mostrarToast('⏸️ CRON del Supervisor pausado manualmente.');
+      } else if (typeof payload.holidayMode === 'boolean') {
+        mostrarToast(
+          nextState.holidayMode
+            ? '✅ Opción Diciembre activada (23–27 dic y 31–3 ene en pausa).'
+            : '✅ Opción Diciembre desactivada (Lun–Vie normal).'
+        );
       }
     } catch {
-      const localState = { mode, startDate: payload.startDate || manana.iso, _localOnly: true };
-      guardarCronLocal(localState);
-      renderCronControl(localState);
-      mostrarToast('⚠️ Sin conexión a Render. Guardado solo local.');
+      mostrarToast('⚠️ Sin conexión a Render para actualizar el CRON.');
     } finally {
-      if (btnResume) btnResume.disabled = false;
-      if (btnHoliday) btnHoliday.disabled = false;
+      setCronButtonsDisabled(false);
     }
   }
 
-  document.getElementById('btn-cron-resume')?.addEventListener('click', () => actualizarModoCron('NORMAL'));
-  document.getElementById('btn-cron-holiday')?.addEventListener('click', () => actualizarModoCron('HOLIDAY_DEC'));
+  document.getElementById('btn-cron-resume')?.addEventListener('click', () => {
+    enviarControlCron({ action: 'resume_tomorrow' });
+  });
+
+  document.getElementById('btn-cron-holiday')?.addEventListener('click', () => {
+    const currentHoliday = cronState ? Boolean(cronState.holidayMode) : Boolean(leerCronCache().holidayMode);
+    enviarControlCron({ holidayMode: !currentHoliday });
+  });
+
+  document.getElementById('btn-cron-pause')?.addEventListener('click', () => {
+    enviarControlCron({ action: 'pause_now' });
+  });
 
   // 5. NAVEGACIÓN DE PESTAÑAS
   document.querySelectorAll('.nav-tab').forEach((tab) => {
@@ -338,13 +375,12 @@
     });
   });
 
-  // 6. CONSTRUCCIÓN DE ENLACE LEAD (/v/:leadId PARA TRACKING) + MENSAJES EN FRÍO
+  // 6. CONSTRUCCIÓN DE ENLACE LEAD + MENSAJES EN FRÍO (LIMPIOS DE NOTAS INTERNAS)
   function buildLeadLink(l) {
     if (l.leadUrl) return l.leadUrl;
     return `${API_URL}/v/${encodeURIComponent(l.leadId || '')}`;
   }
 
-  // Solo texto comercial limpio para el prospecto (sin notas internas de verificación manual)
   function buildAuditText(l) {
     const rawSummary = limpiarNotaInterna(l.auditSummary || l.errorSummary || '');
     if (rawSummary) return rawSummary;
@@ -386,7 +422,7 @@
     }
 
     const igMsg = limpiarNotaInterna(l.coldMessageIg || l.coldMessage) || `Hola, estuve revisando ${web} y noté un fallo técnico que les está haciendo perder clientes antes de cerrar (${fallo}).\n\nArmé un diagnóstico con el cálculo mensual estimado de esa fuga para ${emp}: ${link}`;
-    const liMsg = limpiarNotaInterna(l.coldMessageLinkedin) || `Hola, revisé el embudo web de ${emp} (${web}) y detectamos un fallo técnico silencioso: ${fallo}.\n\nCuando eso pasa, entre un 10% y un 20% del tráfico listo para cerrar se va sin avisar. Te dejo el diagnóstico con los números estimados y cómo detectarlo en vivo en 24h: ${link}`;
+    const liMsg = limpiarNotaInterna(l.coldMessageLinkedin) || `Hola, revisé el embudo web de ${emp} (${web}) y detectamos un fallo técnico silencioso: ${fallo}.\n\nCuando esto pasa, una parte importante del tráfico listo para cerrar se va sin avisar. Te dejo el diagnóstico con los números estimados y cómo detectarlo en vivo en 24h: ${link}`;
 
     return { ig: igMsg, linkedin: liMsg };
   }
@@ -706,7 +742,7 @@
     }
   });
 
-  // 8. DELEGACIÓN GLOBAL DE BOTONES (COPIAR / ACCIONES DE LEADS)
+  // 8. DELEGACIÓN GLOBAL DE BOTONES
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -726,7 +762,7 @@
     }
   });
 
-  // 9. ACCIONES SOBRE LEADS (PERSISTIDAS EN MONGODB CON FALLBACK LOCAL)
+  // 9. ACCIONES SOBRE LEADS
   window.marcarEnviadoLocal = async (leadId, btn, channel = '') => {
     const prevText = btn?.textContent || 'Marcar Enviado';
     if (btn) {
@@ -757,6 +793,7 @@
         quitarDeLocal(SENT_LOCAL_KEY, [leadId]);
         if (btn) btn.textContent = '✓ Enviado';
         mostrarToast(`✅ ${leadId} marcado como enviado en BD`);
+        cargarEstadoCron();
       } else {
         if (btn) {
           btn.disabled = false;
@@ -848,26 +885,25 @@
     }
   };
 
-  // 10. CARGAR LEADS DESDE RENDER (AISLADO POR ROLE)
+  // 10. CARGAR LEADS DESDE RENDER (INCLUYE ESTADO DEL CRON SIN DOBLE PROMPT)
   async function cargarLeads() {
     mergePendientes([]);
     queuedRows = leerArrayLocal(QUEUED_LOCAL_KEY);
     renderAuditTable();
     renderQueuedList();
+    renderCronControl(leerCronCache());
 
     try {
       const res = await staffFetch(`${API_URL}/api/outreach/leads?owner=${ROLE}`);
       const data = await res.json();
       if (!data.ok) return;
 
-      if (data.cronControl?.mode) {
-        const nextCron = {
-          mode: data.cronControl.mode,
-          startDate: data.cronControl.startDate || fechaMananaVET().iso,
-          _localOnly: false
-        };
-        guardarCronLocal(nextCron);
+      if (data.cronControl && data.cronControl.ok) {
+        const nextCron = { ...data.cronControl, _localCache: false };
+        guardarCronCache(nextCron);
         renderCronControl(nextCron);
+      } else {
+        cargarEstadoCron();
       }
 
       if (Array.isArray(data.auditPending)) {
@@ -885,14 +921,12 @@
       const sentLocal = leerArrayLocal(SENT_LOCAL_KEY);
       const segDoneLocal = leerArrayLocal(SEG_DONE_LOCAL_KEY);
 
-      // Mezcla leads devueltos por CRON (auditReady) + dailyManual existentes sin duplicar
       const mergedMap = new Map();
       [...(data.auditReady || []), ...(data.dailyManual || [])].forEach((l) => {
         if (l?.leadId && !mergedMap.has(l.leadId)) mergedMap.set(l.leadId, l);
       });
       const daily = Array.from(mergedMap.values());
 
-      // Mezcla seguimientos 72h (70–80%) y Día 7 (>80%) sin duplicar
       const segMap = new Map();
       (data.followUp72h || []).forEach((l) => {
         if (l?.leadId) segMap.set(l.leadId, { ...l, _tier: l.targetTier || '72h' });
@@ -919,14 +953,12 @@
         }
       });
 
-      // Carga completados persistidos en MongoDB desde activeLeads
       active.forEach((l) => {
         if (l?.leadId && estaSeguimientoCompletadoEnBD(l) && !segListosMap.has(l.leadId)) {
           segListosMap.set(l.leadId, l);
         }
       });
 
-      // Ordena primero vencidos CRON, luego mayor %, luego más horas esperando
       segPendientes.sort((a, b) => {
         const dueA = esVencidoCron(a, a._tier) ? 1 : 0;
         const dueB = esVencidoCron(b, b._tier) ? 1 : 0;
@@ -938,7 +970,6 @@
 
       const segListos = Array.from(segListosMap.values());
 
-      // KPIs Inicio
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
       setTxt('kpi-week', daily.length + active.length);
       setTxt('kpi-replies', active.length);
@@ -1055,7 +1086,7 @@
         }).join('') : '<div class="empty-box">No hay contactos liberados por el CRON hoy todavía.</div>';
       }
 
-      // B) Seguimientos Activos (+70% automático con badge de vencimiento CRON 8am)
+      // B) Seguimientos Activos (+70%)
       const listSeg = document.getElementById('list-seguimiento');
       if (listSeg) {
         listSeg.innerHTML = segPendientes.length ? segPendientes.map((l) => {
@@ -1140,7 +1171,7 @@
     }
   }
 
-  // 11. PUSH VAPID (ADMIN O SUPERVISOR)
+  // 11. PUSH VAPID
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -1183,7 +1214,7 @@
     }
   });
 
-  // 12. BOTÓN DE TEST COMPLETO (10s)
+  // 12. TEST COMPLETO (10s)
   document.getElementById('btn-run-test')?.addEventListener('click', async () => {
     const st = document.getElementById('push-status');
     st.textContent = '⏳ Disparando test: Push a Admin ahora y a Supervisor en 10s...';
@@ -1196,18 +1227,16 @@
     }
   });
 
-  // Reset rápido de Clave Staff (evita volver a sufrir ISO-8859-1 en móvil)
   document.getElementById('btn-reset-staff-key')?.addEventListener('click', () => {
     localStorage.removeItem('seryx_staff_key');
     const nueva = pedirClaveStaff();
     if (nueva) {
-      mostrarToast('✅ Clave Staff actualizada. Ya puedes probar Push o Test.');
-      cargarEstadoCron();
+      mostrarToast('✅ Clave Staff actualizada. Recargando panel...');
       cargarLeads();
     }
   });
 
-  // 13. SOLO ADMIN: CARGA MASIVA CSV/EXCEL (DIVIDE 50/50 SIN COLISIÓN)
+  // 13. SOLO ADMIN: CARGA MASIVA CSV/EXCEL
   document.getElementById('btn-upload-leads')?.addEventListener('click', async () => {
     const fileInput = document.getElementById('csv-upload');
     const st = document.getElementById('upload-status');
@@ -1284,6 +1313,5 @@
     window.location.href = '/index.html';
   });
 
-  cargarEstadoCron();
   cargarLeads();
 })();
