@@ -30,8 +30,12 @@
   const QUEUED_LOCAL_KEY = `seryx_audit_queued_local_${ROLE}`;
   const SENT_LOCAL_KEY = `seryx_sent_${ROLE}`;
   const SEG_DONE_LOCAL_KEY = `seryx_seg_done_${ROLE}`;
+  const CRON_MODE_KEY = 'seryx_cron_mode_global';
+  const BTN_JS_NOTE = 'Puede ser por falta de análisis en JS. Verificar manualmente.';
+
   let pendingRows = [];
   let queuedRows = [];
+  let cronState = null;
 
   const STEP_LABELS = {
     LINK_OPENED: 'Abrió link',
@@ -72,6 +76,52 @@
   function setCopy(key, text) {
     COPY_MAP.set(key, String(text || ''));
     return key;
+  }
+
+  function fechaMananaVET() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Caracas',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    const get = (type) => Number(parts.find((p) => p.type === type)?.value || 0);
+    const mananaUtc = new Date(Date.UTC(get('year'), get('month') - 1, get('day') + 1));
+    const y = mananaUtc.getUTCFullYear();
+    const m = String(mananaUtc.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(mananaUtc.getUTCDate()).padStart(2, '0');
+    return { iso: `${y}-${m}-${d}`, label: `${d}/${m}/${y}` };
+  }
+
+  function formatearFechaIso(iso) {
+    const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return '';
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+
+  function limpiarNotaInterna(txt) {
+    return String(txt || '')
+      .replace(/\(?\s*puede ser por falta de an[aá]lisis en js\.?\s*verificar manualmente\.?\s*\)?/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/[.,;:\s]+$/, '')
+      .trim();
+  }
+
+  function textoDeItem(item) {
+    if (typeof item === 'string') return item.trim();
+    return String(item?.label || item?.text || item?.name || item?.selector || '').trim();
+  }
+
+  function tieneErrorBotones(item) {
+    if (!item) return false;
+    if (item.auditDetails?.brokenButtons?.length) return true;
+    return /bot[oó]n|botones|enlace/i.test(String(item.auditSummary || item.errorSummary || ''));
+  }
+
+  function resumenMovil(auditDetails) {
+    const list = Array.isArray(auditDetails?.mobileIssues) ? auditDetails.mobileIssues : [];
+    if (!list.length) return '';
+    return list.map(textoDeItem).filter(Boolean).join(', ');
   }
 
   async function copiarConFallback(txt, btn) {
@@ -157,7 +207,128 @@
     return res;
   }
 
-  // 4. NAVEGACIÓN DE PESTAÑAS
+  // 4. CONTROL CRON (8:00 AM VET: NORMAL vs OPCIÓN DICIEMBRE)
+  function leerCronLocal() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CRON_MODE_KEY) || 'null');
+      if (parsed && typeof parsed === 'object' && parsed.mode) return parsed;
+    } catch {}
+    return {
+      mode: 'NORMAL',
+      startDate: fechaMananaVET().iso,
+      _localOnly: true
+    };
+  }
+
+  function guardarCronLocal(state) {
+    localStorage.setItem(CRON_MODE_KEY, JSON.stringify(state));
+  }
+
+  function renderCronControl(state) {
+    const badge = document.getElementById('cron-status-badge');
+    const desc = document.getElementById('cron-status-desc');
+    const btnResume = document.getElementById('btn-cron-resume');
+    const btnHoliday = document.getElementById('btn-cron-holiday');
+    if (!badge || !desc) return;
+
+    const mode = String(state?.mode || 'NORMAL').toUpperCase();
+    const esDiciembre = mode === 'HOLIDAY_DEC' || mode === 'DECEMBER';
+    const localTag = state?._localOnly ? ' (local)' : '';
+    const startLabel = formatearFechaIso(state?.startDate) || fechaMananaVET().label;
+
+    if (esDiciembre) {
+      badge.textContent = `MODO DICIEMBRE${localTag}`;
+      desc.textContent = 'Calendario especial de Diciembre activo. Los lotes quedan en cola sin disparar alertas hasta que actives "Empezar CRON mañana".';
+      btnHoliday?.classList.add('white');
+      btnResume?.classList.remove('white');
+    } else {
+      badge.textContent = `CRON ACTIVO${localTag}`;
+      desc.textContent = `Corte normal activo (8:00 AM VET). Próximo arranque programado: ${startLabel}.`;
+      btnResume?.classList.add('white');
+      btnHoliday?.classList.remove('white');
+    }
+    cronState = { mode: esDiciembre ? 'HOLIDAY_DEC' : 'NORMAL', startDate: state?.startDate || fechaMananaVET().iso, _localOnly: Boolean(state?._localOnly) };
+  }
+
+  async function cargarEstadoCron() {
+    renderCronControl(leerCronLocal());
+    try {
+      const res = await staffFetch(`${API_URL}/api/outreach/cron-status`);
+      if (res.status === 404 || !res.ok) return;
+      const data = await res.json();
+      if (data.ok) {
+        const nextState = {
+          mode: data.mode || data.cronControl?.mode || 'NORMAL',
+          startDate: data.startDate || data.cronControl?.startDate || fechaMananaVET().iso,
+          _localOnly: false
+        };
+        guardarCronLocal(nextState);
+        renderCronControl(nextState);
+      }
+    } catch {}
+  }
+
+  async function actualizarModoCron(mode) {
+    const btnResume = document.getElementById('btn-cron-resume');
+    const btnHoliday = document.getElementById('btn-cron-holiday');
+    const manana = fechaMananaVET();
+    const payload = {
+      mode,
+      startDate: mode === 'NORMAL' ? manana.iso : '',
+      timezone: 'America/Caracas',
+      updatedBy: ROLE
+    };
+
+    if (btnResume) btnResume.disabled = true;
+    if (btnHoliday) btnHoliday.disabled = true;
+
+    try {
+      const res = await staffFetch(`${API_URL}/api/outreach/cron-mode`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.status === 404) {
+        const localState = { mode, startDate: payload.startDate || manana.iso, _localOnly: true };
+        guardarCronLocal(localState);
+        renderCronControl(localState);
+        mostrarToast('⚠️ Guardado local (falta /api/outreach/cron-mode en Render)');
+        return;
+      }
+
+      const data = await res.json();
+      if (data.ok) {
+        const nextState = {
+          mode: data.mode || mode,
+          startDate: data.startDate || payload.startDate || manana.iso,
+          _localOnly: false
+        };
+        guardarCronLocal(nextState);
+        renderCronControl(nextState);
+        mostrarToast(
+          mode === 'NORMAL'
+            ? `✅ CRON programado para ${formatearFechaIso(nextState.startDate) || manana.label} (8:00 AM VET)`
+            : '✅ Opción Diciembre activada en BD'
+        );
+      } else {
+        mostrarToast(`❌ ${data.error || 'No se pudo actualizar el CRON'}`);
+      }
+    } catch {
+      const localState = { mode, startDate: payload.startDate || manana.iso, _localOnly: true };
+      guardarCronLocal(localState);
+      renderCronControl(localState);
+      mostrarToast('⚠️ Sin conexión a Render. Guardado solo local.');
+    } finally {
+      if (btnResume) btnResume.disabled = false;
+      if (btnHoliday) btnHoliday.disabled = false;
+    }
+  }
+
+  document.getElementById('btn-cron-resume')?.addEventListener('click', () => actualizarModoCron('NORMAL'));
+  document.getElementById('btn-cron-holiday')?.addEventListener('click', () => actualizarModoCron('HOLIDAY_DEC'));
+
+  // 5. NAVEGACIÓN DE PESTAÑAS
   document.querySelectorAll('.nav-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       document.querySelectorAll('.nav-tab').forEach((b) => b.classList.remove('active'));
@@ -167,15 +338,17 @@
     });
   });
 
-  // 5. CONSTRUCCIÓN DE ENLACE LEAD (/v/:leadId PARA TRACKING) + MENSAJES EN FRÍO
+  // 6. CONSTRUCCIÓN DE ENLACE LEAD (/v/:leadId PARA TRACKING) + MENSAJES EN FRÍO
   function buildLeadLink(l) {
     if (l.leadUrl) return l.leadUrl;
     return `${API_URL}/v/${encodeURIComponent(l.leadId || '')}`;
   }
 
+  // Solo texto comercial limpio para el prospecto (sin notas internas de verificación manual)
   function buildAuditText(l) {
-    if (l.auditSummary) return l.auditSummary;
-    if (l.errorSummary) return l.errorSummary;
+    const rawSummary = limpiarNotaInterna(l.auditSummary || l.errorSummary || '');
+    if (rawSummary) return rawSummary;
+
     const parts = [];
     if (l.auditDetails?.brokenButtons?.length) {
       parts.push(`${l.auditDetails.brokenButtons.length} botón(es)/enlace(s) sin destino`);
@@ -183,11 +356,20 @@
     if (l.auditDetails?.formIssues?.length) {
       parts.push(`${l.auditDetails.formIssues.length} fallo(s) en formulario`);
     }
+    if (l.auditDetails?.mobileIssues?.length) {
+      const mobTxt = l.auditDetails.mobileIssues
+        .slice(0, 2)
+        .map(textoDeItem)
+        .filter(Boolean)
+        .join(', ');
+      parts.push(mobTxt ? `fallos en móvil (${mobTxt})` : `${l.auditDetails.mobileIssues.length} alerta(s) en móvil`);
+    }
     if (l.auditDetails?.slowLoad) {
       parts.push('carga lenta en móvil');
     }
+
     return parts.length
-      ? parts.join(', ')
+      ? limpiarNotaInterna(parts.join(', '))
       : 'fricción técnica en botones, formularios y carga móvil que corta el recorrido de compra';
   }
 
@@ -199,12 +381,12 @@
 
     if (canal === 'gmail') {
       const subject = `Error detectado en ${web}`;
-      const body = l.coldMessage || `Hola,\n\nAl revisar ${web} hoy detectamos un problema activo en el recorrido de compra: ${fallo}.\n\nNormalmente Analytics no avisa esto a tiempo y se escapan ventas en los últimos clics. Armé un diagnóstico con el impacto mensual estimado para ${emp} y cómo frenarlo en 24h:\n\n${link}\n\nUn saludo,\nSERYX`;
+      const body = limpiarNotaInterna(l.coldMessage) || `Hola,\n\nAl revisar ${web} hoy detectamos un problema activo en el recorrido de compra: ${fallo}.\n\nNormalmente Analytics no avisa esto a tiempo y se escapan ventas en los últimos clics. Armé un diagnóstico con el impacto mensual estimado para ${emp} y cómo frenarlo en 24h:\n\n${link}\n\nUn saludo,\nSERYX`;
       return { subject, gmail: body };
     }
 
-    const igMsg = l.coldMessageIg || l.coldMessage || `Hola, estuve revisando ${web} y noté un fallo técnico que les está haciendo perder clientes antes de cerrar (${fallo}).\n\nArmé un diagnóstico con el cálculo mensual estimado de esa fuga para ${emp}: ${link}`;
-    const liMsg = l.coldMessageLinkedin || `Hola, revisé el embudo web de ${emp} (${web}) y detectamos un fallo técnico silencioso: ${fallo}.\n\nCuando eso pasa, entre un 10% y un 20% del tráfico listo para cerrar se va sin avisar. Te dejo el diagnóstico con los números estimados y cómo detectarlo en vivo en 24h: ${link}`;
+    const igMsg = limpiarNotaInterna(l.coldMessageIg || l.coldMessage) || `Hola, estuve revisando ${web} y noté un fallo técnico que les está haciendo perder clientes antes de cerrar (${fallo}).\n\nArmé un diagnóstico con el cálculo mensual estimado de esa fuga para ${emp}: ${link}`;
+    const liMsg = limpiarNotaInterna(l.coldMessageLinkedin) || `Hola, revisé el embudo web de ${emp} (${web}) y detectamos un fallo técnico silencioso: ${fallo}.\n\nCuando eso pasa, entre un 10% y un 20% del tráfico listo para cerrar se va sin avisar. Te dejo el diagnóstico con los números estimados y cómo detectarlo en vivo en 24h: ${link}`;
 
     return { ig: igMsg, linkedin: liMsg };
   }
@@ -218,7 +400,7 @@
     copiarConFallback(msg, btn);
   };
 
-  // 6. ALMACENAMIENTO LOCAL DE BORRADORES Y FALLBACKS
+  // 7. ALMACENAMIENTO LOCAL DE BORRADORES Y FALLBACKS
   function leerArrayLocal(storageKey) {
     try {
       const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -286,6 +468,8 @@
           niche: row.niche || srv.niche,
           country: row.country || srv.country,
           city: row.city || srv.city,
+          auditSummary: row.auditSummary || srv.auditSummary,
+          auditDetails: row.auditDetails || srv.auditDetails,
           selected: row.selected
         });
       } else {
@@ -338,6 +522,9 @@
         row.exitPct !== null ? `Salida ${row.exitPct}%` : ''
       ].filter(Boolean).join(' • ');
 
+      const mobDetalle = resumenMovil(row.auditDetails);
+      const showBtnNote = tieneErrorBotones(row);
+
       return `
         <tr data-row-idx="${idx}">
           <td class="col-check">
@@ -350,6 +537,8 @@
           <td>
             <input type="url" class="tbl-input wide" data-field="website" value="${esc(row.website)}" placeholder="https://web.com" />
             ${row.auditSummary ? `<small class="tbl-err">${esc(row.auditSummary)}</small>` : ''}
+            ${mobDetalle ? `<small class="tbl-err"><strong>Móvil:</strong> ${esc(mobDetalle)}</small>` : ''}
+            ${showBtnNote ? `<small class="tbl-err"><strong>Botones:</strong> ${esc(BTN_JS_NOTE)}</small>` : ''}
           </td>
           <td>
             <input type="${contactType}" class="tbl-input" data-field="${contactField}" value="${esc(row[contactField])}" placeholder="${contactPlaceholder}" />
@@ -517,7 +706,7 @@
     }
   });
 
-  // 7. DELEGACIÓN GLOBAL DE BOTONES (COPIAR / ACCIONES DE LEADS)
+  // 8. DELEGACIÓN GLOBAL DE BOTONES (COPIAR / ACCIONES DE LEADS)
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -537,7 +726,7 @@
     }
   });
 
-  // 8. ACCIONES SOBRE LEADS (PERSISTIDAS EN MONGODB CON FALLBACK LOCAL)
+  // 9. ACCIONES SOBRE LEADS (PERSISTIDAS EN MONGODB CON FALLBACK LOCAL)
   window.marcarEnviadoLocal = async (leadId, btn, channel = '') => {
     const prevText = btn?.textContent || 'Marcar Enviado';
     if (btn) {
@@ -659,7 +848,7 @@
     }
   };
 
-  // 9. CARGAR LEADS DESDE RENDER (AISLADO POR ROLE)
+  // 10. CARGAR LEADS DESDE RENDER (AISLADO POR ROLE)
   async function cargarLeads() {
     mergePendientes([]);
     queuedRows = leerArrayLocal(QUEUED_LOCAL_KEY);
@@ -671,13 +860,25 @@
       const data = await res.json();
       if (!data.ok) return;
 
+      if (data.cronControl?.mode) {
+        const nextCron = {
+          mode: data.cronControl.mode,
+          startDate: data.cronControl.startDate || fechaMananaVET().iso,
+          _localOnly: false
+        };
+        guardarCronLocal(nextCron);
+        renderCronControl(nextCron);
+      }
+
       if (Array.isArray(data.auditPending)) {
         mergePendientes(data.auditPending);
         renderAuditTable();
       }
       if (Array.isArray(data.auditQueued)) {
-        const localOnly = leerArrayLocal(QUEUED_LOCAL_KEY).filter((q) => q._localOnly);
+        const serverIds = new Set(data.auditQueued.map((q) => q.leadId).filter(Boolean));
+        const localOnly = leerArrayLocal(QUEUED_LOCAL_KEY).filter((q) => q._localOnly && !serverIds.has(q.leadId));
         queuedRows = [...data.auditQueued, ...localOnly];
+        guardarQueuedLocal();
         renderQueuedList();
       }
 
@@ -744,6 +945,11 @@
       setTxt('kpi-followups', segPendientes.length);
       setTxt('count-hoy', `${daily.length} hoy`);
 
+      const clientsCount = data.stats?.clients ?? data.clientsCount ?? null;
+      const errorsCount = data.stats?.errors ?? data.errorsCount ?? null;
+      if (clientsCount !== null) setTxt('kpi-clients', clientsCount);
+      if (errorsCount !== null) setTxt('kpi-errors', errorsCount);
+
       // A) Contactos liberados por CRON
       const listHoy = document.getElementById('list-hoy');
       if (listHoy) {
@@ -760,6 +966,8 @@
           const msgs = buildColdMessages(l, canal);
           const ubicacion = [l.niche, l.city, l.country].filter(Boolean).join(' • ');
           const falloTxt = l.auditSummary || l.errorSummary || '';
+          const mobDetalle = resumenMovil(l.auditDetails);
+          const showBtnNote = tieneErrorBotones(l);
           const stepTxt = etiquetaPaso(l.lastStep);
           const trackingParts = [
             l.viewsCount > 0 ? `Clics: ${l.viewsCount}x` : '',
@@ -826,6 +1034,8 @@
               </div>
               <small>${esc(l.website || '')}${ubicacion ? ' • ' + esc(ubicacion) : ''}</small>
               <small>${ES_ADMIN ? esc(l.email || 'Sin correo') : esc(l.instagram || 'Sin IG')}${falloTxt ? ' • Fallo: ' + esc(falloTxt) : ''}</small>
+              ${mobDetalle ? `<small class="tbl-err"><strong>Detalle móvil:</strong> ${esc(mobDetalle)}</small>` : ''}
+              ${showBtnNote ? `<small class="tbl-err"><strong>Nota botones:</strong> ${esc(BTN_JS_NOTE)}</small>` : ''}
               ${trackingParts ? `<small style="opacity:.9;">${esc(trackingParts)}</small>` : ''}
 
               <div class="lead-link-row">
@@ -930,7 +1140,7 @@
     }
   }
 
-  // 10. PUSH VAPID (ADMIN O SUPERVISOR)
+  // 11. PUSH VAPID (ADMIN O SUPERVISOR)
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -973,7 +1183,7 @@
     }
   });
 
-  // 11. BOTÓN DE TEST COMPLETO (10s)
+  // 12. BOTÓN DE TEST COMPLETO (10s)
   document.getElementById('btn-run-test')?.addEventListener('click', async () => {
     const st = document.getElementById('push-status');
     st.textContent = '⏳ Disparando test: Push a Admin ahora y a Supervisor en 10s...';
@@ -992,11 +1202,12 @@
     const nueva = pedirClaveStaff();
     if (nueva) {
       mostrarToast('✅ Clave Staff actualizada. Ya puedes probar Push o Test.');
+      cargarEstadoCron();
       cargarLeads();
     }
   });
 
-  // 12. SOLO ADMIN: CARGA MASIVA CSV/EXCEL (DIVIDE 50/50 SIN COLISIÓN)
+  // 13. SOLO ADMIN: CARGA MASIVA CSV/EXCEL (DIVIDE 50/50 SIN COLISIÓN)
   document.getElementById('btn-upload-leads')?.addEventListener('click', async () => {
     const fileInput = document.getElementById('csv-upload');
     const st = document.getElementById('upload-status');
@@ -1043,7 +1254,7 @@
     reader.readAsArrayBuffer(file);
   });
 
-  // 13. SOLO ADMIN: GENERAR NUEVA API KEY PARA CLIENTE
+  // 14. SOLO ADMIN: GENERAR NUEVA API KEY PARA CLIENTE
   document.getElementById('btn-gen-apikey')?.addEventListener('click', async () => {
     const name = document.getElementById('new-client-name')?.value.trim() || 'Nuevo Cliente';
     const plan = document.getElementById('new-client-plan')?.value || 'SERYX_1500';
@@ -1067,11 +1278,12 @@
     }
   });
 
-  // 14. CERRAR SESIÓN
+  // 15. CERRAR SESIÓN
   document.getElementById('btn-logout')?.addEventListener('click', () => {
     bio?.cerrarSesion?.();
     window.location.href = '/index.html';
   });
 
+  cargarEstadoCron();
   cargarLeads();
 })();
