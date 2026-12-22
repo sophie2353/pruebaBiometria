@@ -1,9 +1,11 @@
 /**
  * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
- * Desglose real + % avance/salida + reporte automático de progreso al embudo SERYX.
+ * Desglose exacto (incl. móvil y nota de verificación manual en botones JS)
+ * + % avance/salida + reporte automático de progreso al embudo SERYX.
  */
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
+  const BTN_JS_NOTE = 'Puede ser por falta de análisis en JS. Verificar manualmente.';
 
   const STEPS = [
     {
@@ -183,6 +185,112 @@
     }
   }
 
+  function normalizarItem(item, fallbackLabel = 'Elemento detectado') {
+    if (typeof item === 'string') {
+      return { label: item.trim(), reason: '' };
+    }
+    return {
+      label: String(item?.label || item?.text || item?.name || item?.selector || item?.form || fallbackLabel).trim(),
+      reason: String(item?.reason || item?.issue || item?.detail || '').trim(),
+      href: item?.href || item?.url || '',
+      durationMs: item?.durationMs || 0
+    };
+  }
+
+  function agregarNotaBoton(item) {
+    const base = normalizarItem(item, 'Botón o enlace sin destino claro');
+    const yaTieneNota = /an[aá]lisis en js|verificar manualmente/i.test(`${base.label} ${base.reason}`);
+    return {
+      ...base,
+      reason: yaTieneNota
+        ? base.reason
+        : (base.reason ? `${base.reason} — ${BTN_JS_NOTE}` : BTN_JS_NOTE)
+    };
+  }
+
+  function extraerAlertasMoviles(scan, m, d, findings) {
+    const rawList =
+      (Array.isArray(d.mobileIssuesList) && d.mobileIssuesList) ||
+      (Array.isArray(scan.mobileIssuesList) && scan.mobileIssuesList) ||
+      (Array.isArray(d.mobileDetails) && d.mobileDetails) ||
+      (Array.isArray(scan.mobileDetails) && scan.mobileDetails) ||
+      (Array.isArray(d.viewportIssues) && d.viewportIssues) ||
+      (Array.isArray(d.responsiveIssues) && d.responsiveIssues) ||
+      (Array.isArray(d.mobileIssues) && d.mobileIssues) ||
+      (Array.isArray(scan.mobileIssues) && scan.mobileIssues) ||
+      [];
+
+    const items = [];
+    const seen = new Set();
+
+    const pushUnico = (label, reason = '', extra = {}) => {
+      const cleanLabel = String(label || '').trim();
+      if (!cleanLabel) return;
+      const key = cleanLabel.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push({ label: cleanLabel, reason: String(reason || '').trim(), ...extra });
+    };
+
+    rawList.forEach((it) => {
+      const n = normalizarItem(it, 'Alerta móvil');
+      pushUnico(n.label, n.reason, { href: n.href, durationMs: n.durationMs });
+    });
+
+    // Compatibilidad con flags estructurados de móvil si el backend los envía
+    const mobObj = d.mobile || scan.mobile || m.mobile || null;
+    if (mobObj && typeof mobObj === 'object') {
+      if (mobObj.missingViewport || mobObj.hasViewport === false) {
+        pushUnico('Falta etiqueta <meta name="viewport">', 'En móvil la página se renderiza alejada o con zoom incorrecto.');
+      }
+      if (mobObj.horizontalOverflow) {
+        pushUnico('Scroll horizontal no deseado', 'El contenido sobresale del ancho de la pantalla del teléfono.');
+      }
+      if (mobObj.smallTapTargets) {
+        pushUnico(
+          typeof mobObj.smallTapTargets === 'number'
+            ? `${plural(mobObj.smallTapTargets, 'botón/enlace táctil pequeño', 'botones/enlaces táctiles pequeños')}`
+            : 'Botones o enlaces táctiles demasiado pequeños',
+          'Dificulta tocar botones con el pulgar sin equivocarse.'
+        );
+      }
+      if (mobObj.smallFonts) {
+        pushUnico('Tipografía pequeña en móvil', 'Texto difícil de leer sin hacer zoom.');
+      }
+      if (mobObj.unresponsiveImages) {
+        pushUnico(
+          typeof mobObj.unresponsiveImages === 'number'
+            ? `${plural(mobObj.unresponsiveImages, 'imagen', 'imágenes')} sin ajuste responsivo`
+            : 'Imágenes sin ajuste responsivo',
+          'Pueden cortarse o romper el diseño en pantallas estrechas.'
+        );
+      }
+      if (mobObj.fixedWidthElements) {
+        pushUnico('Elementos con ancho fijo', 'Bloquean la adaptación natural en pantallas pequeñas.');
+      }
+    }
+
+    // Si aún no hay lista estructurada, rescata líneas específicas de móvil en findings
+    if (!items.length && findings.length) {
+      findings
+        .filter((f) => /m[oó]vil|mobile|viewport|responsive|pantalla|t[aá]ctil|tap|overflow|horizontal|zoom|fuente|legib|ancho fijo/i.test(String(f)))
+        .forEach((f) => pushUnico(String(f), ''));
+    }
+
+    const declaredCount = Number(m.mobileIssues) || 0;
+    const finalCount = Math.max(declaredCount, items.length);
+
+    // Transparencia total: si el backend solo mandó el conteo numérico, lo decimos sin inventar fallos
+    if (finalCount > 0 && !items.length) {
+      pushUnico(
+        `${plural(finalCount, 'alerta móvil detectada', 'alertas móviles detectadas')} (sin detalle exacto desde el servidor)`,
+        'El escáner (/api/audit/scan) devolvió solo el número. Actualiza /api/audit/scan en Render para enviar details.mobileIssuesList y mostrar qué falló exactamente (viewport, scroll horizontal, texto pequeño, botones juntos o imágenes rígidas).'
+      );
+    }
+
+    return { mobileIssues: finalCount, mobileItems: items };
+  }
+
   function construirDetalleAuditoria(scan) {
     const m = scan.metrics || {};
     const d = scan.details || {};
@@ -205,29 +313,39 @@
       : brokenButtonsList.length;
 
     const formFields = Number(m.formFields) || 0;
-    const mobileIssues = Number(m.mobileIssues) || 0;
     const ttfbMs = Number(m.ttfbMs) || 0;
     const leakRate = Number(m.leakRate) || 0;
 
+    const { mobileIssues, mobileItems } = extraerAlertasMoviles(scan, m, d, findings);
+
     const btnItems = brokenButtonsList.length
-      ? brokenButtonsList
+      ? brokenButtonsList.map(agregarNotaBoton)
       : (brokenButtons > 0
-        ? [{ label: `${brokenButtons} botón(es)/enlace(s) sin destino o con href="#"`, reason: 'Actualiza el backend de escaneo para ver el texto exacto de cada botón.' }]
+        ? [agregarNotaBoton({
+          label: `${plural(brokenButtons, 'botón/enlace', 'botones/enlaces')} sin destino o con href="#"`
+        })]
         : []);
 
     const formItems = formIssuesList.length
-      ? formIssuesList
+      ? formIssuesList.map((it) => normalizarItem(it, 'Fallo en formulario'))
       : (formFields >= 5
         ? [{ label: `Formulario con ${formFields} campos`, reason: 'Demasiados campos aumentan el abandono en móvil.' }]
         : []);
 
-    const loadItems = slowResourcesList.slice();
+    const loadItems = slowResourcesList.map((it) => normalizarItem(it, 'Recurso lento'));
     if (ttfbMs >= 1500 && !loadItems.length) {
       loadItems.push({ label: `Respuesta inicial lenta (${(ttfbMs / 1000).toFixed(1)}s)`, reason: 'Supera el umbral recomendado de 1.5s.' });
     }
-    if (mobileIssues > 0) {
-      loadItems.push({ label: `${plural(mobileIssues, 'alerta', 'alertas')} de estructura móvil`, reason: 'Afecta lectura o clics en pantallas pequeñas.' });
-    }
+
+    // Etiqueta clara de [Móvil] para distinguir cada alerta exacta dentro del bloque de Carga / Móvil
+    mobileItems.forEach((mob) => {
+      loadItems.push({
+        label: `[Móvil] ${mob.label}`,
+        reason: mob.reason,
+        href: mob.href,
+        durationMs: mob.durationMs
+      });
+    });
 
     const slowLoad = ttfbMs >= 1500 || slowResourcesList.length > 0;
     const hasFailures =
@@ -266,7 +384,14 @@
     }
     if (ttfbMs >= 1500) summaryParts.push(`carga lenta (${(ttfbMs / 1000).toFixed(1)}s)`);
     else if (slowResourcesList.length > 0) summaryParts.push(`${plural(slowResourcesList.length, 'recurso lento', 'recursos lentos')}`);
-    if (mobileIssues > 0) summaryParts.push(`${plural(mobileIssues, 'alerta móvil', 'alertas móviles')}`);
+    if (mobileIssues > 0) {
+      const mobRes = mobileItems
+        .slice(0, 2)
+        .map((x) => x.label)
+        .filter((lbl) => !/sin detalle exacto/i.test(lbl))
+        .join(', ');
+      summaryParts.push(mobRes ? `fallo móvil: ${mobRes}` : `${plural(mobileIssues, 'alerta móvil', 'alertas móviles')}`);
+    }
 
     const totalAlerts = brokenButtons + formItems.length + loadItems.length;
     const auditSummary = summaryParts.length
@@ -288,6 +413,7 @@
       auditDetails: {
         brokenButtons: btnItems,
         formIssues: formItems,
+        mobileIssues: mobileItems,
         slowLoad,
         slowResources: loadItems
       }
@@ -347,7 +473,7 @@
   function pintarResultados(payload) {
     lastPayload = payload;
     const d = payload.auditDetails || {};
-    const btnItems = Array.isArray(d.brokenButtons) ? d.brokenButtons : [];
+    const btnItems = Array.isArray(d.brokenButtons) ? d.brokenButtons.map(agregarNotaBoton) : [];
     const formItems = Array.isArray(d.formIssues) ? d.formIssues : [];
     const loadItems = Array.isArray(d.slowResources) ? d.slowResources : [];
 
@@ -391,8 +517,8 @@
       : '<li class="detail-empty">✓ Sin fricciones críticas detectadas en formularios.</li>';
 
     const loadLabel = payload.ttfbMs
-      ? `${(payload.ttfbMs / 1000).toFixed(1)}s carga • ${plural(payload.mobileIssues, 'alerta', 'alertas')}`
-      : `${plural(payload.mobileIssues, 'alerta móvil', 'alertas móviles')}`;
+      ? `${(payload.ttfbMs / 1000).toFixed(1)}s carga • ${plural(payload.mobileIssues, 'fallo móvil', 'fallos móviles')}`
+      : `${plural(payload.mobileIssues, 'fallo móvil', 'fallos móviles')}`;
     setTag(
       document.getElementById('scan-sections'),
       loadLabel,
@@ -452,6 +578,7 @@
     if (dupIdx >= 0) leadId = existing[dupIdx].leadId || leadId;
 
     const staffKey = limpiarClaveStaff();
+    let synced = false;
     if (staffKey) {
       try {
         const res = await fetch(`${API_URL}/api/outreach/audit-fail`, {
@@ -474,6 +601,7 @@
         if (res.ok) {
           const data = await res.json();
           if (data?.leadId) leadId = data.leadId;
+          synced = true;
         }
       } catch {}
     }
@@ -497,15 +625,16 @@
     else existing.unshift(row);
 
     localStorage.setItem(targetKey, JSON.stringify(existing));
-    return leadId;
+    return { leadId, synced, hasStaffKey: Boolean(staffKey) };
   }
 
-  function iniciarRedireccionSupervisor(leadId) {
+  function iniciarRedireccionSupervisor(reg) {
     clearRedirectTimer();
     let secs = 3;
+    const syncNote = reg.synced ? '' : (reg.hasStaffKey ? ' • guardado local (revisa Render)' : ' • guardado local (falta clave staff)');
     staffBanner?.classList.remove('hidden');
     if (staffBannerText) {
-      staffBannerText.textContent = `Fallo detectado (${leadId}) • Agregado a tu tabla. Abriendo panel Supervisor en ${secs}s...`;
+      staffBannerText.textContent = `Fallo detectado (${reg.leadId})${syncNote}. Abriendo panel Supervisor en ${secs}s...`;
     }
     redirectTimer = setInterval(() => {
       secs--;
@@ -513,7 +642,7 @@
         clearRedirectTimer();
         window.location.href = '/supervisor.html';
       } else if (staffBannerText) {
-        staffBannerText.textContent = `Fallo detectado (${leadId}) • Agregado a tu tabla. Abriendo panel Supervisor en ${secs}s...`;
+        staffBannerText.textContent = `Fallo detectado (${reg.leadId})${syncNote}. Abriendo panel Supervisor en ${secs}s...`;
       }
     }, 1000);
   }
@@ -610,8 +739,8 @@
     const sesion = getSesion();
     if (!payload.isFallback && payload.hasFailures) {
       if (sesion?.role === 'SUPERVISOR') {
-        const leadId = await registrarFalloParaTabla('SUPERVISOR', payload);
-        iniciarRedireccionSupervisor(leadId);
+        const reg = await registrarFalloParaTabla('SUPERVISOR', payload);
+        iniciarRedireccionSupervisor(reg);
       } else if (sesion?.role === 'ADMIN') {
         btnSendToTable?.classList.remove('hidden');
       }
