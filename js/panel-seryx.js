@@ -1148,7 +1148,7 @@
         }).join('') : '<div class="empty-box">Aún no hay seguimientos completados.</div>';
       }
 
-      // C) Respuestas Positivas / Activos con Tracking
+            // C) Respuestas Positivas / Activos con Tracking
       const listResp = document.getElementById('list-respuestas');
       if (listResp) {
         listResp.innerHTML = active.length ? active.map((l) => {
@@ -1165,6 +1165,26 @@
             </div>
           `;
         }).join('') : '<div class="empty-box">Esperando respuestas positivas...</div>';
+      }
+
+      // D) Rechazos / Descartados
+      const discarded = Array.isArray(data.discardedLeads) ? data.discardedLeads : [];
+      setTxt('count-rechazos', `${discarded.length}`);
+      const listRech = document.getElementById('list-rechazos');
+      if (listRech) {
+        listRech.innerHTML = discarded.length ? discarded.map((l) => {
+          const contacto = ES_ADMIN ? (l.email || 'Sin correo') : (l.instagram || 'Sin IG');
+          const ubicacion = [l.niche, l.city, l.country].filter(Boolean).join(' • ');
+          return `
+            <div class="feed-item">
+              <div style="min-width:0;">
+                <strong>${esc(l.leadId)} • ${esc(l.company || l.website || l.name || 'Sin nombre')}</strong>
+                <small style="display:block;">${esc(contacto)}${ubicacion ? ' • ' + esc(ubicacion) : ''}</small>
+              </div>
+              <span class="badge">DESCARTADO</span>
+            </div>
+          `;
+        }).join('') : '<div class="empty-box">No hay leads descartados todavía.</div>';
       }
     } catch (err) {
       if (err?.message) mostrarToast(err.message);
