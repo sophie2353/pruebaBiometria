@@ -13,9 +13,9 @@ self.addEventListener('fetch', (e) => {
 // 3. Notificaciones Push optimizadas para bajar como banner
 self.addEventListener('push', (event) => {
   let data = {
-    title: 'S#1',
+    title: 'SERYX',
     body: 'Nueva actualización en tu panel.',
-    url: '/panel.html'
+    url: '/admin.html'
   };
 
   if (event.data) {
@@ -33,10 +33,10 @@ self.addEventListener('push', (event) => {
       badge: '/seryx.jpg',
       vibrate: [250, 100, 250],
       silent: false,
-      tag: data.tag || `s1-${Date.now()}`,
+      tag: data.tag || `seryx-${Date.now()}`,
       renotify: true,
       requireInteraction: true,
-      data: { url: data.url || '/panel.html' }
+      data: { url: data.url || '/admin.html' }
     })
   );
 });
@@ -44,7 +44,7 @@ self.addEventListener('push', (event) => {
 // 4. Al tocar el banner: enfoca la app si ya está abierta o la abre directo en la ruta
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/panel.html';
+  const targetUrl = event.notification.data?.url || '/admin.html';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
