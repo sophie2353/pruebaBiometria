@@ -1,5 +1,6 @@
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
+  const FRONTEND_URL = window.location.origin.replace(/\/+$/, '');
   const ROLE = document.body.dataset.role || 'ADMIN'; // 'ADMIN' | 'SUPERVISOR'
   const ES_ADMIN = ROLE === 'ADMIN';
 
@@ -36,6 +37,8 @@
   let pendingRows = [];
   let queuedRows = [];
   let cronState = null;
+  let justSubmittedBatch = false;
+  let leadsReqSeq = 0;
 
   const STEP_LABELS = {
     LINK_OPENED: 'Abrió link',
@@ -76,6 +79,69 @@
   function setCopy(key, text) {
     COPY_MAP.set(key, String(text || ''));
     return key;
+  }
+
+  function normalizarWeb(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    try {
+      const u = new URL(/^https?:\/\//.test(s) ? s : `https://${s}`);
+      const host = u.hostname.replace(/^www\./, '');
+      const path = u.pathname.replace(/\/+$/, '');
+      return `${host}${path}`;
+    } catch {
+      return s.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+    }
+  }
+
+  function timestampMs(val) {
+    if (!val) return 0;
+    const t = Date.parse(val);
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function construirIndiceCola(queuedList = []) {
+    const ids = new Set();
+    const webs = new Map();
+    queuedList.forEach((q) => {
+      if (q?.leadId) ids.add(String(q.leadId).trim());
+      const w = normalizarWeb(q?.website || '');
+      if (w) {
+        const qt = timestampMs(q.queuedAt || q.updatedAt || q.createdAt);
+        const prev = webs.get(w) ?? -1;
+        if (qt > prev) webs.set(w, qt);
+      }
+    });
+    return { ids, webs };
+  }
+
+  function yaEstaEnCola(row, queueIdx) {
+    if (!row || !queueIdx) return false;
+    const id = String(row.leadId || '').trim();
+    if (id && queueIdx.ids.has(id)) return true;
+    const w = normalizarWeb(row.website || '');
+    if (w && queueIdx.webs.has(w)) {
+      const qMs = queueIdx.webs.get(w);
+      const pMs = timestampMs(row.updatedAt || row.createdAt);
+      if (!pMs || !qMs || pMs <= qMs + 10000) return true;
+    }
+    return false;
+  }
+
+  function dedupeCola(list = []) {
+    const seenIds = new Set();
+    const seenWebs = new Set();
+    const out = [];
+    list.forEach((item) => {
+      if (!item) return;
+      const id = String(item.leadId || '').trim();
+      const w = normalizarWeb(item.website || '');
+      if ((id && seenIds.has(id)) || (!id && w && seenWebs.has(w))) return;
+      if (id) seenIds.add(id);
+      if (w) seenWebs.add(w);
+      out.push(item);
+    });
+    return out;
   }
 
   function limpiarNotaInterna(txt) {
@@ -375,10 +441,26 @@
     });
   });
 
-  // 6. CONSTRUCCIÓN DE ENLACE LEAD + MENSAJES EN FRÍO (LIMPIOS DE NOTAS INTERNAS)
+  // 6. CONSTRUCCIÓN DE ENLACE LEAD DIRECTO A FRONTEND_URL + MENSAJES EN FRÍO
   function buildLeadLink(l) {
-    if (l.leadUrl) return l.leadUrl;
-    return `${API_URL}/v/${encodeURIComponent(l.leadId || '')}`;
+    const rawUrl = String(l?.leadUrl || '').trim();
+    const rawId = String(l?.leadId || '').trim();
+    const apiBase = API_URL.replace(/\/+$/, '');
+
+    // Si el backend ya entrega un leadUrl de FRONTEND_URL (no API_URL ni /v/ relativo), usarlo directo
+    if (rawUrl && !rawUrl.startsWith(apiBase) && !/^\/v\//i.test(rawUrl)) {
+      return rawUrl;
+    }
+
+    // Fallback o conversión si aún venía con API_URL/v/:leadId -> directo a FRONTEND_URL/flujo.html?leadId=...
+    let leadId = rawId;
+    if (!leadId && rawUrl) {
+      const m = rawUrl.match(/\/v\/([^/?#]+)/i);
+      if (m) leadId = decodeURIComponent(m[1]);
+    }
+    return leadId
+      ? `${FRONTEND_URL}/flujo.html?leadId=${encodeURIComponent(leadId)}`
+      : `${FRONTEND_URL}/flujo.html`;
   }
 
   function buildAuditText(l) {
@@ -479,21 +561,26 @@
       auditDetails: r.auditDetails || null,
       progressPct: r.progressPct ?? null,
       exitPct: r.exitPct ?? null,
+      updatedAt: r.updatedAt || null,
+      createdAt: r.createdAt || null,
       selected: r.selected !== false
     };
   }
 
-  function mergePendientes(serverRows = []) {
+  function mergePendientes(serverRows = [], currentQueued = queuedRows) {
+    const queueIdx = construirIndiceCola(currentQueued);
     const localRows = leerArrayLocal(PENDING_KEY);
     const map = new Map();
 
     serverRows.forEach((r, i) => {
       const row = normalizarFilaPendiente(r, i);
+      if (yaEstaEnCola(row, queueIdx)) return;
       map.set(row.leadId, row);
     });
 
     localRows.forEach((r, i) => {
       const row = normalizarFilaPendiente(r, i);
+      if (yaEstaEnCola(row, queueIdx)) return;
       if (map.has(row.leadId)) {
         const srv = map.get(row.leadId);
         map.set(row.leadId, {
@@ -506,6 +593,8 @@
           city: row.city || srv.city,
           auditSummary: row.auditSummary || srv.auditSummary,
           auditDetails: row.auditDetails || srv.auditDetails,
+          updatedAt: row.updatedAt || srv.updatedAt,
+          createdAt: row.createdAt || srv.createdAt,
           selected: row.selected
         });
       } else {
@@ -514,6 +603,7 @@
     });
 
     pendingRows = Array.from(map.values());
+    if (pendingRows.length > 0) justSubmittedBatch = false;
     guardarPendingLocal();
   }
 
@@ -541,7 +631,12 @@
     if (!pendingRows.length) {
       tbody.innerHTML = '';
       wrap?.classList.add('hidden');
-      emptyMsg?.classList.remove('hidden');
+      if (emptyMsg) {
+        emptyMsg.innerHTML = justSubmittedBatch
+          ? '<strong>Nueva lista</strong> — Lote enviado al CRON (8:00 AM). Ve a la Calculadora o toca "+ Fila" para empezar otra.'
+          : '<strong>Nueva lista</strong> — Sin webs pendientes por clasificar. Ve a la Calculadora o toca "+ Fila" para agregar una.';
+        emptyMsg.classList.remove('hidden');
+      }
       return;
     }
 
@@ -658,13 +753,15 @@
   });
 
   document.getElementById('btn-add-audit-row')?.addEventListener('click', () => {
-    pendingRows.push(normalizarFilaPendiente({ website: '', selected: true }, pendingRows.length));
+    justSubmittedBatch = false;
+    pendingRows.push(normalizarFilaPendiente({ website: '', createdAt: new Date().toISOString(), selected: true }, pendingRows.length));
     guardarPendingLocal();
     renderAuditTable();
   });
 
   // Enviar tabla final al backend / CRON (8am -> 8am)
-  document.getElementById('btn-submit-audit-batch')?.addEventListener('click', async () => {
+  const btnSubmitBatch = document.getElementById('btn-submit-audit-batch');
+  btnSubmitBatch?.addEventListener('click', async () => {
     const st = document.getElementById('audit-batch-status');
     const channelSelect = document.getElementById('audit-channel-select');
     const canal = ES_ADMIN ? 'gmail' : (channelSelect?.value || 'instagram');
@@ -685,6 +782,7 @@
       );
     }
 
+    const nowIso = new Date().toISOString();
     const items = ready.map((r) => ({
       leadId: r.leadId,
       website: r.website.trim(),
@@ -698,12 +796,26 @@
       auditSummary: r.auditSummary || '',
       auditDetails: r.auditDetails || null,
       progressPct: r.progressPct,
-      exitPct: r.exitPct
+      exitPct: r.exitPct,
+      queuedAt: nowIso
     }));
 
     if (st) st.textContent = '⏳ Subiendo lote a base de datos para el CRON (8:00 AM)...';
+    btnSubmitBatch.disabled = true;
 
-    const idsEnviados = new Set(ready.map((r) => r.leadId));
+    const idsEnviados = new Set(ready.map((r) => String(r.leadId || '').trim()).filter(Boolean));
+    const websEnviadas = new Set(ready.map((r) => normalizarWeb(r.website)).filter(Boolean));
+
+    const limpiarEnviadosDePendientes = () => {
+      pendingRows = pendingRows.filter((r) => {
+        const id = String(r.leadId || '').trim();
+        const w = normalizarWeb(r.website);
+        return !(id && idsEnviados.has(id)) && !(w && websEnviadas.has(w));
+      });
+      guardarPendingLocal();
+      justSubmittedBatch = pendingRows.length === 0;
+    };
+
     try {
       const res = await staffFetch(`${API_URL}/api/outreach/audit-batch`, {
         method: 'POST',
@@ -712,10 +824,9 @@
       });
 
       if (res.status === 404) {
-        queuedRows = [...items.map((it) => ({ ...it, _localOnly: true })), ...queuedRows];
+        queuedRows = dedupeCola([...items.map((it) => ({ ...it, _localOnly: true })), ...queuedRows]);
         guardarQueuedLocal();
-        pendingRows = pendingRows.filter((r) => !idsEnviados.has(r.leadId));
-        guardarPendingLocal();
+        limpiarEnviadosDePendientes();
         renderAuditTable();
         renderQueuedList();
         if (st) st.textContent = '⚠️ Backend /api/outreach/audit-batch pendiente en Render. Guardado como borrador local.';
@@ -728,17 +839,30 @@
         return;
       }
 
-      pendingRows = pendingRows.filter((r) => !idsEnviados.has(r.leadId));
-      guardarPendingLocal();
-      queuedRows = [...items, ...queuedRows.filter((q) => !idsEnviados.has(q.leadId))];
+      if (Array.isArray(data.queuedIds)) {
+        data.queuedIds.forEach((id) => { if (id) idsEnviados.add(String(id).trim()); });
+      }
+      if (Array.isArray(data.items)) {
+        data.items.forEach((it) => {
+          if (it?.leadId) idsEnviados.add(String(it.leadId).trim());
+          const w = normalizarWeb(it?.website || '');
+          if (w) websEnviadas.add(w);
+        });
+      }
+
+      queuedRows = dedupeCola([...items, ...queuedRows]);
       guardarQueuedLocal();
+      limpiarEnviadosDePendientes();
       if (st) st.textContent = `✅ ${items.length} lead(s) en cola. Regresan con link + mensaje en el próximo corte de las 8:00 AM.`;
       mostrarToast(`✅ ${items.length} enviados al CRON 8am`);
       renderAuditTable();
       renderQueuedList();
+      leadsReqSeq++;
       cargarLeads();
     } catch (err) {
       if (st) st.textContent = `❌ ${err.message || 'Error conectando con Render.'}`;
+    } finally {
+      btnSubmitBatch.disabled = false;
     }
   });
 
@@ -887,8 +1011,9 @@
 
   // 10. CARGAR LEADS DESDE RENDER (INCLUYE ESTADO DEL CRON SIN DOBLE PROMPT)
   async function cargarLeads() {
-    mergePendientes([]);
+    const mySeq = ++leadsReqSeq;
     queuedRows = leerArrayLocal(QUEUED_LOCAL_KEY);
+    mergePendientes([], queuedRows);
     renderAuditTable();
     renderQueuedList();
     renderCronControl(leerCronCache());
@@ -896,7 +1021,7 @@
     try {
       const res = await staffFetch(`${API_URL}/api/outreach/leads?owner=${ROLE}`);
       const data = await res.json();
-      if (!data.ok) return;
+      if (mySeq !== leadsReqSeq || !data.ok) return;
 
       if (data.cronControl && data.cronControl.ok) {
         const nextCron = { ...data.cronControl, _localCache: false };
@@ -906,16 +1031,24 @@
         cargarEstadoCron();
       }
 
-      if (Array.isArray(data.auditPending)) {
-        mergePendientes(data.auditPending);
-        renderAuditTable();
-      }
+      // Primero actualizar la cola para que el merge de pendientes nunca reviva leads ya enviados
       if (Array.isArray(data.auditQueued)) {
-        const serverIds = new Set(data.auditQueued.map((q) => q.leadId).filter(Boolean));
-        const localOnly = leerArrayLocal(QUEUED_LOCAL_KEY).filter((q) => q._localOnly && !serverIds.has(q.leadId));
-        queuedRows = [...data.auditQueued, ...localOnly];
+        const serverIds = new Set(data.auditQueued.map((q) => String(q.leadId || '').trim()).filter(Boolean));
+        const serverWebs = new Set(data.auditQueued.map((q) => normalizarWeb(q.website || '')).filter(Boolean));
+        const localOnly = leerArrayLocal(QUEUED_LOCAL_KEY).filter((q) => {
+          if (!q._localOnly) return false;
+          const id = String(q.leadId || '').trim();
+          const w = normalizarWeb(q.website || '');
+          return !(id && serverIds.has(id)) && !(w && serverWebs.has(w));
+        });
+        queuedRows = dedupeCola([...data.auditQueued, ...localOnly]);
         guardarQueuedLocal();
         renderQueuedList();
+      }
+
+      if (Array.isArray(data.auditPending)) {
+        mergePendientes(data.auditPending, queuedRows);
+        renderAuditTable();
       }
 
       const sentLocal = leerArrayLocal(SENT_LOCAL_KEY);
@@ -1148,7 +1281,7 @@
         }).join('') : '<div class="empty-box">Aún no hay seguimientos completados.</div>';
       }
 
-            // C) Respuestas Positivas / Activos con Tracking
+      // C) Respuestas Positivas / Activos con Tracking
       const listResp = document.getElementById('list-respuestas');
       if (listResp) {
         listResp.innerHTML = active.length ? active.map((l) => {
