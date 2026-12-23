@@ -678,13 +678,15 @@
       return `${path}${sep}leadId=${encodeURIComponent(leadId)}`;
     }
 
-    function reportarProgreso(progress, step) {
+    function reportarProgreso(progress, step, countView = false) {
       if (!leadId || isAdminPreview) return;
       try {
+        const payload = { leadId, progress, step };
+        if (countView) payload.countView = true;
         fetch(`${API_URL}/api/outreach/progress`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ leadId, progress, step }),
+          body: JSON.stringify(payload),
           keepalive: true
         }).catch(() => {});
       } catch {}
@@ -773,9 +775,22 @@
       if (esAccionUsuario) reportarProgreso(72, 'PLAN_SELECTED');
     }
 
-    seleccionarPlan(activePlan, false);
-    reportarProgreso(40, 'FLOW_OPENED');
+    let shouldCountView = false;
+    if (leadId && !isAdminPreview) {
+      try {
+        const viewFlagKey = `seryx_viewed_${leadId}`;
+        if (!sessionStorage.getItem(viewFlagKey)) {
+          sessionStorage.setItem(viewFlagKey, '1');
+          shouldCountView = true;
+        }
+      } catch {
+        shouldCountView = true;
+      }
+    }
 
+    seleccionarPlan(activePlan, false);
+    reportarProgreso(40, 'FLOW_OPENED', shouldCountView);
+    
     if (urlPlan) {
       setTimeout(() => {
         document.getElementById('step-payment')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
