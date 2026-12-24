@@ -1,7 +1,7 @@
 /**
  * SERYX - Motor de Calculadora de Fuga Web (js/calculadora.js)
  * Desglose exacto (incl. details.mobileIssuesList + nota de verificación manual en botones JS)
- * + countView inicial + % avance/salida + reporte automático al embudo SERYX.
+ * + protección staff/preview + countView inicial + % avance/salida + reporte automático al embudo SERYX.
  */
 (() => {
   const API_URL = 'https://apisimulacion-3re4.onrender.com';
@@ -109,15 +109,23 @@
     return typeof SodieBiometria !== 'undefined' ? SodieBiometria.obtenerSesion() : null;
   }
 
+  function esSesionStaff() {
+    const sesion = getSesion();
+    return sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR';
+  }
+
+  function esPreviewAdmin() {
+    return new URLSearchParams(window.location.search).get('admin') === 'true' || esSesionStaff();
+  }
+
   function obtenerLeadIdParaTracking() {
+    if (esPreviewAdmin()) return '';
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('leadId');
     if (fromUrl) {
       localStorage.setItem('seryx_lead_id', fromUrl);
       return fromUrl;
     }
-    const sesion = getSesion();
-    if (sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR') return '';
     return localStorage.getItem('seryx_lead_id') || '';
   }
 
@@ -138,8 +146,6 @@
   function marcarVistaLeadInicial() {
     const leadId = obtenerLeadIdParaTracking();
     if (!leadId) return;
-    const sesion = getSesion();
-    if (sesion?.role === 'ADMIN' || sesion?.role === 'SUPERVISOR') return;
     const key = `seryx_viewed_${leadId}`;
     try {
       if (sessionStorage.getItem(key)) return;
@@ -164,7 +170,7 @@
   function estaDesbloqueado() {
     const params = new URLSearchParams(window.location.search);
     const leadId = params.get('leadId');
-    if (leadId) localStorage.setItem('seryx_lead_id', leadId);
+    if (leadId && !esPreviewAdmin()) localStorage.setItem('seryx_lead_id', leadId);
 
     if (params.get('paid') === 'audit' || params.get('unlocked') === 'true') {
       localStorage.setItem('seryx_audit_unlocked', 'true');
@@ -606,6 +612,7 @@
       auditDetails: payload.auditDetails,
       progressPct: payload.progressPct,
       exitPct: payload.exitPct,
+      updatedAt: new Date().toISOString(),
       selected: true
     };
 
@@ -786,6 +793,11 @@
     window.location.href = appendLeadParam('/flujo.html?plan=CONSULTORIA_450&from=calc');
   });
 
+  document.getElementById('btn-goto-agent')?.addEventListener('click', () => {
+    reportarProgreso(85, 'AGENT_OPENED');
+    window.location.href = appendLeadParam('/agente.html');
+  });
+
   document.getElementById('btn-goto-restante')?.addEventListener('click', () => {
     reportarProgreso(90, 'CHECKOUT_RESTANTE_CLICK');
     window.location.href = appendLeadParam('/flujo.html?plan=SERYX_RESTANTE');
@@ -849,7 +861,12 @@
 
   marcarVistaLeadInicial();
 
-  const saved = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('seryx_calc_results') || 'null');
+  } catch {
+    saved = null;
+  }
   if (saved && estaDesbloqueado()) {
     reportarProgreso(80, 'AUDIT_UNLOCKED');
     pintarResultados(saved);
