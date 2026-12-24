@@ -1471,7 +1471,6 @@
     window.location.href = '/index.html';
   });
 
-  // Botón único: Vaciar pendientes (solo borra filas AUDIT_PENDING / localStorage)
 document.getElementById('btn-clear-pending-audit')?.addEventListener('click', async () => {
   const btn = document.getElementById('btn-clear-pending-audit');
   const role = (document.body?.dataset?.role || 'SUPERVISOR').toUpperCase() === 'ADMIN' ? 'ADMIN' : 'SUPERVISOR';
@@ -1480,8 +1479,8 @@ document.getElementById('btn-clear-pending-audit')?.addEventListener('click', as
 
   const ok = confirm(
     '¿Vaciar los pendientes de esta tabla?\n\n' +
-    'Solo borra las filas sin enviar (localStorage y pendientes sin completar). ' +
-    'No toca leads en cola, enviados, seguimientos ni respuestas.'
+    'Solo borra filas sin enviar (AUDIT_PENDING + localStorage). ' +
+    'No toca en cola, enviados, seguimientos ni respuestas.'
   );
   if (!ok) return;
 
@@ -1489,40 +1488,65 @@ document.getElementById('btn-clear-pending-audit')?.addEventListener('click', as
   const prevText = btn.textContent;
   btn.textContent = 'Vaciando...';
 
-  try {
-    // 1) Elimina la copia local donde quedan las filas viejas
-    localStorage.removeItem(storageKey);
+  const toast = document.getElementById('toast');
+  const avisar = (msg) => {
+    if (toast) {
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+    } else {
+      alert(msg);
+    }
+  };
 
-    // 2) Si también desplegaste /api/outreach/audit-pending/clear en backend, limpia los AUDIT_PENDING viejos de MongoDB
+  try {
     const rawKey = localStorage.getItem('seryx_staff_key') || '';
     const staffKey = rawKey.replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '').trim();
-    if (staffKey && !/[^\x00-\xFF]/.test(staffKey)) {
-      await fetch(`${apiBase}/api/outreach/audit-pending/clear`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-staff-key': staffKey
-        },
-        body: JSON.stringify({ owner: role })
-      }).catch(() => {});
+
+    if (!staffKey || /[^\x00-\xFF]/.test(staffKey)) {
+      throw new Error('Falta o es inválida la clave staff en este dispositivo.');
     }
 
-    // 3) Actualiza la vista al instante y recarga para vaciar cualquier arreglo en memoria
-    const tbody = document.getElementById('audit-table-body');
-    if (tbody) tbody.innerHTML = '';
-    document.getElementById('audit-table-wrap')?.classList.add('hidden');
-    document.getElementById('audit-empty-msg')?.classList.remove('hidden');
-    const counter = document.getElementById('count-pending-audit');
-    if (counter) counter.textContent = '0 pend.';
+    const res = await fetch(`${apiBase}/api/outreach/audit-pending/clear`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-staff-key': staffKey
+      },
+      body: JSON.stringify({ owner: role })
+    });
 
-    const toast = document.getElementById('toast');
-    if (toast) {
-      toast.textContent = 'Pendientes vaciados ✓';
-      toast.classList.remove('hidden');
+    if (res.status === 404) {
+      throw new Error('HTTP 404: falta subir /api/outreach/audit-pending/clear a Render.');
+    }
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`HTTP ${res.status}: clave staff rechazada por el servidor.`);
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} al borrar pendientes en el servidor.`);
     }
 
-    setTimeout(() => location.reload(), 450);
-  } catch {
+    const data = await res.json().catch(() => ({}));
+    if (!data.deleted) {
+      const chk = await fetch(`${apiBase}/api/outreach/leads?owner=${role}`, {
+        headers: { 'x-staff-key': staffKey }
+      });
+      const chkData = await chk.json().catch(() => ({}));
+      const muestra = (chkData.auditPending || [])[0];
+      localStorage.removeItem(storageKey);
+      alert(
+        `MongoDB borró 0 documentos AUDIT_PENDING.\n` +
+        `auditPending devueltos por /leads: ${(chkData.auditPending || []).length}\n` +
+        `Muestra: ${muestra ? JSON.stringify({ leadId: muestra.leadId, owner: muestra.owner, status: muestra.status }) : 'ninguna'}`
+      );
+      location.reload();
+      return;
+    }
+
+    localStorage.removeItem(storageKey);
+    avisar(`Borrados ${data.deleted} pendiente(s) de MongoDB ✓`);
+    setTimeout(() => location.reload(), 600);
+  } catch (err) {
+    alert(err.message || 'No se pudo vaciar en el servidor.');
     btn.disabled = false;
     btn.textContent = prevText;
   }
