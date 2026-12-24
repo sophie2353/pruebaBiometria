@@ -1471,5 +1471,62 @@
     window.location.href = '/index.html';
   });
 
+  // Botón único: Vaciar pendientes (solo borra filas AUDIT_PENDING / localStorage)
+document.getElementById('btn-clear-pending-audit')?.addEventListener('click', async () => {
+  const btn = document.getElementById('btn-clear-pending-audit');
+  const role = (document.body?.dataset?.role || 'SUPERVISOR').toUpperCase() === 'ADMIN' ? 'ADMIN' : 'SUPERVISOR';
+  const storageKey = `seryx_audit_pending_${role}`;
+  const apiBase = typeof API_URL !== 'undefined' ? API_URL : 'https://apisimulacion-3re4.onrender.com';
+
+  const ok = confirm(
+    '¿Vaciar los pendientes de esta tabla?\n\n' +
+    'Solo borra las filas sin enviar (localStorage y pendientes sin completar). ' +
+    'No toca leads en cola, enviados, seguimientos ni respuestas.'
+  );
+  if (!ok) return;
+
+  btn.disabled = true;
+  const prevText = btn.textContent;
+  btn.textContent = 'Vaciando...';
+
+  try {
+    // 1) Elimina la copia local donde quedan las filas viejas
+    localStorage.removeItem(storageKey);
+
+    // 2) Si también desplegaste /api/outreach/audit-pending/clear en backend, limpia los AUDIT_PENDING viejos de MongoDB
+    const rawKey = localStorage.getItem('seryx_staff_key') || '';
+    const staffKey = rawKey.replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '').trim();
+    if (staffKey && !/[^\x00-\xFF]/.test(staffKey)) {
+      await fetch(`${apiBase}/api/outreach/audit-pending/clear`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-staff-key': staffKey
+        },
+        body: JSON.stringify({ owner: role })
+      }).catch(() => {});
+    }
+
+    // 3) Actualiza la vista al instante y recarga para vaciar cualquier arreglo en memoria
+    const tbody = document.getElementById('audit-table-body');
+    if (tbody) tbody.innerHTML = '';
+    document.getElementById('audit-table-wrap')?.classList.add('hidden');
+    document.getElementById('audit-empty-msg')?.classList.remove('hidden');
+    const counter = document.getElementById('count-pending-audit');
+    if (counter) counter.textContent = '0 pend.';
+
+    const toast = document.getElementById('toast');
+    if (toast) {
+      toast.textContent = 'Pendientes vaciados ✓';
+      toast.classList.remove('hidden');
+    }
+
+    setTimeout(() => location.reload(), 450);
+  } catch {
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+});
+
   cargarLeads();
 })();
