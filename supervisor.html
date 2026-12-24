@@ -115,6 +115,7 @@
       display: flex; flex-direction: column; gap: 12px;
     }
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .section-divider {
       padding-top: 14px; border-top: 1px solid var(--card-border, #262626);
       display: flex; flex-direction: column; gap: 10px;
@@ -169,6 +170,7 @@
       background: var(--input-bg, #000); border: 1px solid var(--input-border, #333);
       color: var(--text, #fff); font-size: 0.82rem;
     }
+    select option { background: #111; color: #fff; }
     table.audit-table input.tbl-input {
       width: 100%; min-width: 120px; padding: 8px 9px; border-radius: 8px;
       background: var(--input-bg, #000); border: 1px solid var(--input-border, #323238);
@@ -238,6 +240,76 @@
       font-size: 0.82rem; font-weight: 700; text-align: center; z-index: 9999;
     }
     .hidden { display: none !important; }
+
+    /* ALTO CONTRASTE SOBRE FONDOS CLAROS / ROSADOS DE moods.css */
+    html body[data-role="SUPERVISOR"] .topbar,
+    html body[data-role="SUPERVISOR"] .kpi-box,
+    html body[data-role="SUPERVISOR"] .card {
+      background: rgba(14, 10, 16, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border, rgba(255, 255, 255, 0.2));
+      color: #f8f5f7;
+    }
+    html body[data-role="SUPERVISOR"] h2,
+    html body[data-role="SUPERVISOR"] h3,
+    html body[data-role="SUPERVISOR"] .brand,
+    html body[data-role="SUPERVISOR"] .kpi-box strong,
+    html body[data-role="SUPERVISOR"] .cron-strip strong {
+      color: #ffffff;
+    }
+    html body[data-role="SUPERVISOR"] p,
+    html body[data-role="SUPERVISOR"] .kpi-box span,
+    html body[data-role="SUPERVISOR"] .cron-desc,
+    html body[data-role="SUPERVISOR"] .lead-card small,
+    html body[data-role="SUPERVISOR"] .feed-item small,
+    html body[data-role="SUPERVISOR"] .col-id small,
+    html body[data-role="SUPERVISOR"] .empty-box {
+      color: rgba(255, 245, 248, 0.9);
+    }
+    html body[data-role="SUPERVISOR"] .badge {
+      background: rgba(10, 6, 12, 0.82);
+      color: #ffffff;
+      border-color: var(--accent, #ff85a1);
+    }
+    html body[data-role="SUPERVISOR"] .badge-accent {
+      background: rgba(34, 12, 24, 0.9);
+      color: #ffe4eb;
+      border-color: rgba(255, 133, 161, 0.72);
+    }
+    html body[data-role="SUPERVISOR"] .mini-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.36);
+    }
+    html body[data-role="SUPERVISOR"] .mini-btn.white {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+    html body[data-role="SUPERVISOR"] .mini-btn.btn-danger {
+      background: rgba(225, 29, 72, 0.34);
+      color: #ffe4e6;
+      border-color: rgba(251, 113, 133, 0.8);
+    }
+    html body[data-role="SUPERVISOR"] .audit-table th {
+      color: #ffffff;
+      background: var(--accent-soft, rgba(255, 255, 255, 0.12));
+    }
+    html body[data-role="SUPERVISOR"] .batch-bar label,
+    html body[data-role="SUPERVISOR"] .msg-head span,
+    html body[data-role="SUPERVISOR"] .lead-link-txt {
+      color: #f8f5f7;
+    }
+    html body[data-role="SUPERVISOR"] .msg-body {
+      color: #f4f4f5;
+    }
+    html body[data-role="SUPERVISOR"] .tbl-err {
+      color: #fda4af;
+    }
+    html body[data-role="SUPERVISOR"] input::placeholder {
+      color: rgba(255, 255, 255, 0.56);
+    }
 
     @media (min-width: 900px) {
       body { padding-bottom: 24px; }
@@ -317,9 +389,10 @@
 
         <div class="card-head">
           <h2>1. Webs con Fallo (Completar IG)</h2>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <div class="card-head-actions">
             <span id="count-pending-audit" class="badge badge-accent">0 pend.</span>
             <button type="button" id="btn-add-audit-row" class="mini-btn">+ Fila</button>
+            <button type="button" id="btn-clear-pending-audit" class="mini-btn btn-danger">Vaciar pendientes</button>
           </div>
         </div>
         <p>Las webs que fallen en la Calculadora llegan aquí automáticamente. Completa Instagram, Nicho, País y Ciudad, elige canal y envía el lote para el próximo corte de las 8:00 AM.</p>
