@@ -496,6 +496,11 @@
     const emp = l.company || web;
     const fallo = buildAuditText(l);
     const link = buildLeadLink(l);
+    const esAuditoria = Boolean(l?.auditSummary || l?.outreachChannel);
+    const destino = esAuditoria ? 'calculadora.html' : 'flujo.html';
+    return leadId
+      ? `${FRONTEND_URL}/${destino}?leadId=${encodeURIComponent(leadId)}`
+      : `${FRONTEND_URL}/${destino}`;
 
     if (canal === 'gmail') {
       const subject = `Error detectado en ${web}`;
